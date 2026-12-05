@@ -1,0 +1,67 @@
+ENTRAÎNEUR DE VERBES RUSSES — APPLICATION INSTALLABLE (PWA)
+============================================================
+
+Ce dossier contient votre application complète, prête à être mise en
+ligne puis installée sur votre téléphone Android.
+
+CONTENU DU DOSSIER
+------------------
+  index.html            l'application complète
+  manifest.webmanifest  les métadonnées d'installation (nom, icône, couleurs)
+  sw.js                 le service worker (mise en cache hors ligne)
+  icons/                les icônes de l'application
+  LISEZ-MOI.txt         ce fichier
+
+
+ÉTAPE 1 — METTRE L'APPLICATION EN LIGNE (5 minutes)
+----------------------------------------------------
+Il faut un hébergeur gratuit. Deux possibilités simples :
+
+Option A : Netlify (recommandé)
+  1. Créez un compte gratuit sur https://app.netlify.com
+  2. Allez sur https://app.netlify.com/drop
+  3. Glissez-déposez le DÉZIPPE de ce dossier entier (le dossier qui
+     contient index.html) dans la page.
+  4. Netlify vous donne une adresse du genre :
+     https://votre-nom.netlify.app
+     C'est l'adresse de votre application. Gardez-la.
+
+Option B : GitHub Pages
+  1. Créez un compte gratuit sur https://github.com
+  2. Créez un nouveau dépôt public, nommé par exemple "verbes-russes"
+  3. Uploadez le contenu de ce dossier (index.html, manifest, sw.js, icons)
+  4. Dans Settings > Pages, activez Pages sur la branche main.
+  5. L'adresse sera : https://votre-compte.github.io/verbes-russes
+
+
+ÉTAPE 2 — INSTALLER SUR VOTRE TÉLÉPHONE ANDROID
+-----------------------------------------------
+  1. Ouvrez l'adresse de l'application dans Chrome (Android).
+     Important : restez connecté à internet pour ce premier lancement.
+  2. Attendez que l'entraîneur s'affiche complètement (l'écran de quiz
+     doit être visible : tout est alors mis en cache).
+  3. Un bouton violet « Installer l'application » apparaît en bas à
+     droite de l'écran : touchez-le.
+     (Sinon : menu ⋮ de Chrome, puis « Installer l'application » ou
+     « Ajouter à l'écran d'accueil ».)
+  4. Confirmez. L'icône apparaît sur votre écran d'accueil, comme une
+     vraie application.
+  5. Ouvrez l'application depuis cette icône : elle se lance en plein
+     écran, sans barre de navigateur, et fonctionne ensuite HORS LIGNE.
+
+
+NOTES IMPORTANTES
+-----------------
+- Hors ligne : seul le PREMIER lancement nécessite internet. Ensuite,
+  le service worker a tout mis en cache : avion, métro, campagne…
+  tout fonctionne.
+- Vos statistiques, sélections et étoiles sont enregistrées dans le
+  téléphone, liés à l'adresse de l'application. Si l'adresse change,
+  les données ne suivent pas.
+- Mise à jour : remplacez simplement index.html chez votre hébergeur.
+  L'application se met à jour automatiquement au prochain lancement
+  (fermez-la et rouvrez-la).
+- iPhone : l'installation est possible aussi (Safari > Partager >
+  « Sur l'écran d'accueil »), mais l'expérience Android est meilleure.
+
+Amusez-vous bien ! Удачи !

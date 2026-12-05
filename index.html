@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entraîneur de verbes russes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#6d28d9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Verbes russes">
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+    "recharts": "https://esm.sh/recharts@2.15.3?deps=react@18.3.1,react-dom@18.3.1"
+  }
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+<style>
+  html { background: #f6f5fb; }
+  body { margin: 0; background: linear-gradient(180deg, #faf9fe, #f6f5fb 50%, #f1effa); min-height: 100vh; }
+  #boot { min-height: 60vh; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; font-family: system-ui, sans-serif; color: #71708a; }
+  .spin { width: 36px; height: 36px; border-radius: 50%; border: 4px solid #d4d1e8; border-top-color: #6d28d9; animation: r 0.9s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  #btnInstall { display: none; position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); right: 16px; z-index: 9999; background: #6d28d9; color: #fff; border: none; border-radius: 9999px; padding: 12px 18px; font-family: system-ui, sans-serif; font-weight: 700; font-size: 14px; box-shadow: 0 10px 24px rgba(109,40,217,.4); }
+  #btnInstall:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+<div id="root"><div id="boot"><div class="spin"></div><div>Chargement de l'entraîneur…<br><small style="text-align:center">Premier lancement : connexion internet requise</small></div></div></div>
+<noscript>Cette application nécessite JavaScript.</noscript>
+<button id="btnInstall" onclick="rvtInstall()">📥 Installer l'application</button>
+<script>
+  var rvtDeferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    rvtDeferredPrompt = e;
+    var b = document.getElementById("btnInstall");
+    if (b) b.style.display = "block";
+  });
+  function rvtInstall() {
+    if (!rvtDeferredPrompt) return;
+    rvtDeferredPrompt.prompt();
+    rvtDeferredPrompt.userChoice.then(function () {
+      rvtDeferredPrompt = null;
+      var b = document.getElementById("btnInstall");
+      if (b) b.style.display = "none";
+    });
+  }
+  window.addEventListener("appinstalled", function () {
+    var b = document.getElementById("btnInstall");
+    if (b) b.style.display = "none";
+  });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    });
+  }
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      if (!window.__APP_READY__) {
+        var b = document.getElementById("boot");
+        if (b && b.isConnected) b.innerHTML = "<div style='max-width:22rem;text-align:center'><div style='font-size:1.8rem'>📡</div><b>Connexion internet requise</b><br><small>Le premier lancement doit télécharger React depuis un CDN. Rechargez la page avec le réseau activé.</small></div>";
+      }
+    }, 12000);
+  });
+</script>
+<script type="text/babel" data-type="module" data-presets="react">
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
+
+// ==================== DONNÉES ====================
+// Format TSV : imp_inf, imp_stem, imp_cls, imp_ovr, perf_inf, perf_stem, perf_cls, perf_ovr,
+// gloss_fr, fr_1sg, fr_passe, compl_ru, compl_fr, ex_ru, ex_fr
+const RAW = `
+читать	чита	1	-	прочитать	прочита	1	-	lire	lis	j'ai lu	книгу	un livre	-	-
+писать	пиш	1	-	написать	напиш	1	-	écrire	écris	j'ai écrit	письмо	une lettre	-	-
+говорить	говор	2	-	сказать	скаж	1	-	dire	dis	j'ai dit	правду	la vérité	-	-
+смотреть	смотр	2	-	посмотреть	посмотр	2	-	regarder	regarde	j'ai regardé	фильм	un film	-	-
+слушать	слуш	1	-	послушать	послуш	1	-	écouter	écoute	j'ai écouté	музыку	de la musique	-	-
+делать	дела	1	-	сделать	сдела	1	-	faire	fais	j'ai fait	уроки	mes devoirs	-	-
+работать	работа	1	-	поработать	поработа	1	-	travailler	travaille	j'ai travaillé	весь день	toute la journée	-	-
+жить	жив	1	1sg=живу	прожить	прожив	1	1sg=проживу	vivre	vis	j'ai vécu	в Москве	à Moscou	-	-
+знать	зна	1	-	узнать	узна	1	-	savoir / apprendre	sais	j'ai appris	новость	la nouvelle	-	-
+думать	дума	1	-	подумать	подума	1	-	penser	pense	j'ai pensé	об этом	à cela	-	-
+понимать	понима	1	-	понять	пойм	1	1sg=пойму	comprendre	comprends	j'ai compris	вопрос	la question	-	-
+видеть	вид	2	1sg=вижу;1sg=вижу	увидеть	увид	2	1sg=увижу	voir	vois	j'ai vu	друга	un ami	-	-
+слышать	слыш	2	1sg=слышу	услышать	услыш	2	1sg=услышу	entendre	entends	j'ai entendu	голос	une voix	-	-
+любить	люб	2	1sg=люблю	полюбить	полюб	2	1sg=полюблю	aimer	aime	j'ai aimé	этот фильм	ce film	-	-
+хотеть	-	0	pres=хочу|хочешь|хочет|хотим|хотите|хотят;imp=хоти|хотите	захотеть	-	0	pres=захочу|захочешь|захочет|захотим|захотите|захотят;imp=захоти|захотите	vouloir	veux	j'ai voulu	чай	du thé	-	-
+мочь	мож	1	1sg=могу;pres=могу|можешь|может|можем|можете|могут	смочь	смож	1	pres=смогу|сможешь|сможет|сможем|сможете|смогут	pouvoir	peux	j'ai pu	это	cela	-	-
+быть	-	0	pres=есть|есть|есть|есть|есть|есть;imp=будь|будьте	-	-	0	-	être	suis	j'ai été	дома	à la maison	Я хочу быть врачом.	Je veux être médecin.
+идти	ид	1	pres=иду|идёшь|идёт|идём|идёте|идут;past=шёл|шла|шло|шли	пойти	ид	1	pres=пойду|пойдёшь|пойдёт|пойдём|пойдёте|пойдут;past=пошёл|пошла|пошло|пошли;imp=пойди|пойдите	aller (à pied)	vais	je suis allé	в магазин	au magasin	-	-
+ходить	ход	2	1sg=хожу	сходить	сход	2	1sg=схожу	aller et venir (souvent)	vais	je suis allé	в школу	à l'école	-	-
+ездить	-	0	pres=езжу|ездишь|ездит|ездим|ездите|ездят;imp=езди|ездите	съездить	-	0	pres=съезжу|съездишь|съездит|съездим|съездите|съездят;imp=съезди|съездите	aller (en véhicule)	vais	je suis allé	в другой город	dans une autre ville	-	-
+лететь	лет	2	1sg=лечу	полететь	полет	2	1sg=полечу	voler (être en vol)	vole	j'ai volé	на юг	vers le sud	-	-
+летать	лета	1	-	полетать	полета	1	-	voler (régulièrement)	vole	j'ai volé	в небе	dans le ciel	-	-
+бегать	бега	1	-	пробегать	пробега	1	-	courir (souvent)	cours	j'ai couru	в парке	dans le parc	-	-
+бежать	-	0	pres=бегу|бежишь|бежит|бежим|бежите|бегут;imp=беги|бегите	побежать	-	0	pres=побегу|побежишь|побежит|побежим|побежите|побегут;imp=побеги|побегите	courir	cours	j'ai couru	к реке	vers la rivière	-	-
+вести	вед	1	pres=веду|ведёшь|ведёт|ведём|ведёте|ведут;past=вёл|вела|вело|вели	привести	вед	1	pres=приведу|приведёшь|приведёт|приведём|приведёте|приведут;past=привёл|привела|привело|привели;imp=приведи|приведите	conduire / mener	conduis	j'ai conduit	машину	la voiture	-	-
+нести	нес	1	pres=несу|несёшь|несёт|несём|несёте|несут;past=нёс|несла|несло|несли	принести	нес	1	pres=принесу|принесёшь|принесёт|принесём|принесёте|принесут;past=принёс|принесла|принесло|принесли;imp=принеси|принесите	porter	apporte	j'ai apporté	подарок	un cadeau	-	-
+расти	раст	1	pres=расту|растёшь|растёт|растём|растёте|растут;past=рос|росла|росло|росли	вырасти	раст	1	pres=вырасту|вырастешь|вырастет|вырастем|вырастете|вырастут;past=вырос|выросла|выросло|выросли;imp=вырасти|вырастите	grandir	grandis	j'ai grandi	в деревне	à la campagne	-	-
+брать	бер	1	1sg=беру	взять	-	0	pres=возьму|возьмёшь|возьмёт|возьмём|возьмёте|возьмут;past=взял|взяла|взяло|взяли;imp=возьми|возьмите	prendre	prends	j'ai pris	свою сумку	mon sac	-	-
+давать	-	0	pres=даю|даёшь|даёт|даём|даёте|дают;imp=давай|давайте	дать	-	0	pres=дам|дашь|даст|дадим|дадите|дадут;past=дал|дала|дало|дали;imp=дай|дайте	donner	donne	j'ai donné	совет	un conseil	-	-
+есть	-	0	pres=ем|ешь|ест|едим|едите|едят;past=ел|ела|ело|ели;imp=ешь|ешьте	съесть	-	0	pres=съем|съешь|съест|съедим|съедите|съедят;past=съел|съела|съело|съели;imp=съешь|съешьте	manger	mange	j'ai mangé	суп	de la soupe	-	-
+пить	-	0	pres=пью|пьёшь|пьёт|пьём|пьёте|пьют;imp=пей|пейте	выпить	-	0	pres=выпью|выпьешь|выпьет|выпьем|выпьете|выпьют;imp=выпей|выпейте	boire	bois	j'ai bu	кофе	du café	-	-
+спать	сп	2	pres=сплю|спишь|спит|спим|спите|спят	поспать	сп	2	pres=посплю|поспишь|поспит|поспим|поспите|поспят	dormir	dors	j'ai dormi	восемь часов	huit heures	-	-
+сидеть	сид	2	1sg=сижу;1sg=сижу	посидеть	посид	2	1sg=посижу;1sg=посижу	être assis	suis assis	j'étais assis	у окна	près de la fenêtre	-	-
+стоять	сто	2	1sg=стою;1sg=стою	постоять	посто	2	1sg=постою;1sg=постою	être debout	suis debout	je suis resté debout	у двери	près de la porte	-	-
+вставать	-	0	pres=встаю|встаёшь|встаёт|встаём|встаёте|встают;imp=вставай|вставайте	встать	-	0	pres=встану|встанешь|встанет|встанем|встанете|встанут;imp=встань|встаньте	se lever	me lève	je me suis levé	рано утром	tôt le matin	-	-
+лежать	леж	2	1sg=лежу	полежать	полеж	2	1sg=полежу	être allongé	suis allongé	j'étais allongé	на диване	sur le canapé	-	-
+открывать	открыва	1	-	открыть	откро	1	1sg=открою	ouvrir	ouvre	j'ai ouvert	окно	la fenêtre	-	-
+закрывать	закрыва	1	-	закрыть	закро	1	1sg=закрою	fermer	ferme	j'ai fermé	дверь	la porte	-	-
+начинать	начина	1	-	начать	нач	1	1sg=начну;imp=начни|начните	commencer	commence	j'ai commencé	работу	le travail	-	-
+заканчивать	заканчива	1	-	закончить	законч	2	1sg=закончу	terminer	termine	j'ai terminé	университет	l'université	-	-
+помогать	помога	1	-	помочь	-	0	pres=помогу|поможешь|поможет|поможем|поможете|помогут;past=помог|помогла|помогло|помогли;imp=помоги|помогите	aider	aide	j'ai aidé	брату	à mon frère	-	-
+учить	уч	2	1sg=учу	выучить	выуч	2	1sg=выучу	apprendre (par cœur)	apprends	j'ai appris	слова	des mots	-	-
+учиться	уч	2	1sg=учусь	научиться	науч	2	1sg=научусь	étudier	étudie	j'ai étudié	в университете	à l'université	-	-
+изучать	изуча	1	-	изучить	изуч	2	1sg=изучу	étudier (en profondeur)	étudie	j'ai étudié	русский язык	le russe	-	-
+повторять	повторя	1	-	повторить	повтор	2	1sg=повторю	répéter	répète	j'ai répété	правило	la règle	-	-
+спрашивать	спрашива	1	-	спросить	спрос	2	1sg=спрошу	demander	demande	j'ai demandé	у друга	à un ami	-	-
+отвечать	отвеча	1	-	ответить	ответ	2	1sg=отвечу	répondre	réponds	j'ai répondu	на вопрос	à la question	-	-
+помнить	помн	2	1sg=помню	запомнить	запомн	2	1sg=запомню	se souvenir (de)	me souviens	je me suis souvenu	этот день	ce jour-là	-	-
+забывать	забыва	1	-	забыть	забуд	1	imp=забудь|забудьте;1sg=забуду	oublier	oublie	j'ai oublié	ключи	mes clés	-	-
+покупать	покупа	1	-	купить	куп	2	1sg=куплю	acheter	achète	j'ai acheté	хлеб	du pain	-	-
+продавать	-	0	pres=продаю|продаёшь|продаёт|продаём|продаёте|продают;imp=продавай|продавайте	продать	-	0	pres=продам|продашь|продаст|продадим|продадите|продадут;past=продал|продала|продало|продали;imp=продай|продайте	vendre	vends	j'ai vendu	машину	ma voiture	-	-
+платить	плат	2	1sg=плачу	заплатить	заплат	2	1sg=заплачу	payer	paie	j'ai payé	за билет	mon billet	-	-
+получать	получа	1	-	получить	получ	2	1sg=получу	recevoir	reçois	j'ai reçu	письмо	une lettre	-	-
+отправлять	отправля	1	-	отправить	отправ	2	1sg=отправлю	envoyer	envoie	j'ai envoyé	посылку	un colis	-	-
+находить	наход	2	1sg=нахожу	найти	-	0	pres=найду|найдёшь|найдёт|найдём|найдёте|найдут;past=нашёл|нашла|нашло|нашли;imp=найди|найдите	trouver	trouve	j'ai trouvé	время	le temps	-	-
+искать	ищ	1	1sg=ищу	поискать	ищ	1	pres=поищу|поищешь|поищет|поищем|поищете|поищут;imp=поищи|поищите	chercher	cherche	j'ai cherché	работу	du travail	-	-
+выбирать	выбира	1	-	выбрать	выбер	1	1sg=выберу	choisir	choisis	j'ai choisi	профессию	une profession	-	-
+готовить	готов	2	1sg=готовлю	приготовить	приготов	2	1sg=приготовлю	préparer	prépare	j'ai préparé	обед	le déjeuner	-	-
+мыть	мо	1	1sg=мою	помыть	помо	1	1sg=помою	laver	lave	j'ai lavé	посуду	la vaisselle	-	-
+убирать	убира	1	-	убрать	убер	1	1sg=уберу	ranger	range	j'ai rangé	комнату	la chambre	-	-
+чистить	чист	2	1sg=чищу	почистить	почист	2	1sg=почищу	nettoyer	nettoie	j'ai nettoyé	зубы	les dents	-	-
+резать	рез	2	pres=режу|режешь|режет|режем|режете|режут;imp=режь|режьте	порезать	порез	2	pres=порежу|порежешь|порежет|порежем|порежете|порежут;imp=порежь|порежьте	couper	coupe	j'ai coupé	хлеб	le pain	-	-
+обедать	обеда	1	-	пообедать	пообеда	1	-	déjeuner	déjeune	j'ai déjeuné	в столовой	à la cantine	-	-
+завтракать	завтрака	1	-	позавтракать	позавтрака	1	-	prendre le petit-déjeuner	prends le petit-déjeuner	j'ai pris le petit-déjeuner	дома	à la maison	-	-
+ужинать	ужина	1	-	поужинать	поужина	1	-	dîner	dîne	j'ai dîné	с друзьями	avec des amis	-	-
+гулять	гуля	1	-	погулять	погуля	1	-	se promener	me promène	je me suis promené	в парке	dans le parc	-	-
+играть	игра	1	-	поиграть	поигра	1	-	jouer	joue	j'ai joué	в футбол	au football	-	-
+петь	-	0	pres=пою|поёшь|поёт|поём|поёте|поют;imp=пой|пойте	спеть	-	0	pres=спою|споёшь|споёт|споём|споёте|споют;imp=спой|спойте	chanter	chante	j'ai chanté	песню	une chanson	-	-
+танцевать	-	0	pres=танцую|танцуешь|танцует|танцуем|танцуете|танцуют;imp=танцуй|танцуйте	потанцевать	-	0	pres=потанцую|потанцуешь|потанцует|потанцуем|потанцуете|потанцуют;imp=потанцуй|потанцуйте	danser	danse	j'ai dansé	на вечере	à la soirée	-	-
+рисовать	-	0	pres=рисую|рисуешь|рисует|рисуем|рисуете|рисуют;imp=рисуй|рисуйте	нарисовать	-	0	pres=нарисую|нарисуешь|нарисует|нарисуем|нарисуете|нарисуют;imp=нарисуй|нарисуйте	dessiner	dessine	j'ai dessiné	картину	un tableau	-	-
+фотографировать	-	0	pres=фотографирую|фотографируешь|фотографирует|фотографируем|фотографируете|фотографируют;imp=фотографируй|фотографируйте	сфотографировать	-	0	pres=сфотографирую|сфотографируешь|сфотографирует|сфотографируем|сфотографируете|сфотографируют;imp=сфотографируй|сфотографируйте	photographier	photographie	j'ai photographié	пейзаж	un paysage	-	-
+снимать	снима	1	-	снять	сним	1	1sg=сниму	prendre (photo) / retirer	prends	j'ai pris	фотографию	une photo	-	-
+показывать	показыва	1	-	показать	покаж	1	imp=покажи|покажите;1sg=покажу	montrer	montre	j'ai montré	паспорт	mon passeport	-	-
+рассказывать	рассказыва	1	-	рассказать	расскаж	1	1sg=расскажу;imp=расскажи|расскажите	raconter	raconte	j'ai raconté	историю	une histoire	-	-
+объяснять	объясня	1	-	объяснить	объясн	2	1sg=объясню	expliquer	explique	j'ai expliqué	правило	la règle	-	-
+переводить	перевод	2	1sg=перевожу	перевести	перевед	1	pres=переведу|переведёшь|переведёт|переведём|переведёте|переведут;past=перевёл|перевела|перевело|перевели;imp=переведи|переведите	traduire	traduis	j'ai traduit	текст	le texte	-	-
+проверять	проверя	1	-	проверить	провер	2	1sg=проверю	vérifier	vérifie	j'ai vérifié	ответы	les réponses	-	-
+исправлять	исправля	1	-	исправить	исправ	2	1sg=исправлю	corriger	corrige	j'ai corrigé	ошибку	une erreur	-	-
+подписывать	подписыва	1	-	подписать	подпиш	1	1sg=подпишу	signer	signe	j'ai signé	договор	le contrat	-	-
+посещать	посеща	1	-	посетить	посет	2	1sg=посещу	visiter	visite	j'ai visité	музей	le musée	-	-
+проводить	провод	2	1sg=провожу	провести	провед	1	pres=проведу|проведёшь|проведёт|проведём|проведёте|проведут;past=провёл|провела|провело|провели;imp=проведи|проведите	passer (du temps)	passe	j'ai passé	вечер с друзьями	la soirée avec mes amis	-	-
+встречать	встреча	1	-	встретить	встрет	2	1sg=встречу	rencontrer	rencontre	j'ai rencontré	старого друга	un vieil ami	-	-
+прощаться	проща	1	-	попрощаться	попроща	1	-	faire ses adieux	fais mes adieux	j'ai fait mes adieux	с ним	à lui	-	-
+приезжать	приезжа	1	imp=приезжай|приезжайте	приехать	прие	1	1sg=приеду;imp=приезжай|приезжайте	arriver (en véhicule)	arrive	je suis arrivé	в Петербург	à Saint-Pétersbourg	-	-
+уезжать	уезжа	1	imp=уезжай|уезжайте	уехать	уе	1	1sg=уеду;imp=уезжай|уезжайте	partir (en véhicule)	pars	je suis parti	из города	de la ville	-	-
+выходить	выход	2	1sg=выхожу	выйти	-	0	pres=выйду|выйдешь|выйдет|выйдем|выйдете|выйдут;past=вышел|вышла|вышло|вышли;imp=выйди|выйдите	sortir	sors	je suis sorti	из дома	de chez moi	-	-
+заходить	заход	2	1sg=захожу	зайти	-	0	pres=зайду|зайдёшь|зайдёт|зайдём|зайдёте|зайдут;past=зашёл|зашла|зашло|зашли;imp=зайди|зайдите	entrer (passer chez)	entre	je suis entré	к соседу	chez le voisin	-	-
+подходить	подход	2	1sg=подхожу	подойти	-	0	pres=подойду|подойдёшь|подойдёт|подойдём|подойдёте|подойдут;past=подошёл|подошла|подошло|подошли;imp=подойди|подойдите	s'approcher	m'approche	je me suis approché	к окну	de la fenêtre	-	-
+входить	вход	2	1sg=вхожу	войти	-	0	pres=войду|войдёшь|войдёт|войдём|войдёте|войдут;past=вошёл|вошла|вошло|вошли;imp=войди|войдите	entrer	entre	je suis entré	в комнату	dans la pièce	-	-
+переходить	переход	2	1sg=перехожу	перейти	-	0	pres=перейду|перейдёшь|перейдёт|перейдём|перейдёте|перейдут;past=перешёл|перешла|перешло|перешли;imp=перейди|перейдите	traverser	traverse	j'ai traversé	улицу	la rue	-	-
+доходить	доход	2	1sg=дохожу	дойти	-	0	pres=дойду|дойдёшь|дойдёт|дойдём|дойдёте|дойдут;past=дошёл|дошла|дошло|дошли;imp=дойди|дойдите	arriver (jusqu'à)	arrive jusqu'à	je suis arrivé jusqu'à	до дома	à la maison	-	-
+следовать	-	0	pres=следую|следуешь|следует|следуем|следуете|следуют;imp=следуй|следуйте	последовать	-	0	pres=последую|последуешь|последует|последуем|последуете|последуют;imp=последуй|последуйте	suivre	suis	j'ai suivi	совету	les conseils	-	-
+продолжать	продолжа	1	-	продолжить	продолж	2	1sg=продолжу	continuer	continue	j'ai continué	разговор	la conversation	-	-
+прерывать	прерыва	1	-	прервать	прерв	1	1sg=прерву	interrompre	interromps	j'ai interrompu	лекцию	le cours	-	-
+советовать	-	0	pres=советую|советуешь|советует|советуем|советуете|советуют;imp=советуй|советуйте	посоветовать	-	0	pres=посоветую|посоветуешь|посоветует|посоветуем|посоветуете|посоветуют;imp=посоветуй|посоветуйте	conseiller	conseille	j'ai conseillé	этот фильм	ce film	-	-
+разрешать	разреша	1	-	разрешить	разреш	2	1sg=разрешу	autoriser / permettre	permets	j'ai permis	вход	l'entrée	-	-
+запрещать	запреща	1	-	запретить	запрет	2	1sg=запрещу	interdire	interdis	j'ai interdit	курение	le tabagisme	-	-
+поддерживать	поддержива	1	-	поддержать	поддерж	2	1sg=поддержу;1sg=поддержу	soutenir	soutiens	j'ai soutenu	друга	un ami	-	-
+улыбаться	улыба	1	-	улыбнуться	улыб	1	1sg=улыбнусь	sourire	souris	j'ai souri	ребёнку	à l'enfant	-	-
+смеяться	-	0	pres=смеюсь|смеёшься|смеётся|смеёмся|смеётесь|смеются;imp=смейся|смейтесь	засмеяться	-	0	pres=засмеюсь|засмеёшься|засмеётся|засмеёмся|засмеётесь|засмеются;imp=засмейся|засмейтесь	rire	ris	j'ai ri	Вместе, над шуткой	ensemble, d'une blague	-	-
+плакать	плач	1	1sg=плачу	заплакать	плач	1	pres=заплачу|заплачешь|заплачет|заплачем|заплачете|заплачут;imp=заплачь|заплачьте	pleurer	pleure	j'ai pleuré	от радости	de joie	-	-
+благодарить	благодар	2	1sg=благодарю	поблагодарить	поблагодар	2	1sg=поблагодарю	remercier	remercie	j'ai remercié	родителей	mes parents	-	-
+поздравлять	поздравля	1	-	поздравить	поздрав	2	1sg=поздравлю	féliciter	félicite	j'ai félicité	сестру	ma sœur	-	-
+желать	жела	1	-	пожелать	пожела	1	-	souhaiter	souhaite	j'ai souhaité	счастья	du bonheur	-	-
+надеяться	-	0	pres=надеюсь|надеешься|надеется|надеемся|надеетесь|надеются;imp=надейся|надейтесь	понадеяться	-	0	pres=понадеюсь|понадеешься|понадеется|понадеемся|понадеетесь|понадеются;imp=понадейся|понадейтесь	espérer	espère	j'ai espéré	на лучшее	le meilleur	-	-
+бояться	-	0	pres=боюсь|боишься|боится|боимся|боитесь|боятся;imp=бойся|бойтесь	испугаться	-	0	pres=испугаюсь|испугаешься|испугается|испугаемся|испугаетесь|испугаются;imp=испугайся|испугайтесь	avoir peur	ai peur	j'ai eu peur	темноты	du noir	-	-
+верить	вер	2	1sg=верю	поверить	повер	2	1sg=поверю	croire	crois	j'ai cru	тебе	toi	Я верю в тебя.	Je crois en toi.
+сомневаться	-	0	pres=сомневаюсь|сомневаешься|сомневается|сомневаемся|сомневаетесь|сомневаются;imp=сомневайся|сомневайтесь	усомниться	-	0	pres=усомнюсь|усомнишься|усомнится|усомнимся|усомнитесь|усомнятся;imp=усомнись|усомнитесь	douter	doute	j'ai douté	в этом	de cela	-	-
+интересоваться	-	0	pres=интересуюсь|интересуешься|интересуется|интересуемся|интересуетесь|интересуются;imp=интересуйся|интересуйтесь	заинтересоваться	-	0	pres=заинтересуюсь|заинтересуешься|заинтересуется|заинтересуемся|заинтересуетесь|заинтересуются;imp=заинтересуйся|заинтересуйтесь	s'intéresser (à)	m'intéresse	je me suis intéressé	историей	à l'histoire	-	-
+заниматься	-	0	pres=занимаюсь|занимаешься|занимается|занимаемся|занимаетесь|занимаются;imp=занимайся|занимайтесь	позаниматься	-	0	pres=позанимаюсь|позанимаешься|позанимается|позанимаемся|позанимаетесь|позанимаются;imp=позанимайся|позанимайтесь	s'occuper de / pratiquer	m'occupe	je me suis occupé	спортом	du sport	-	-
+начинаться	-	0	pres=начинаюсь|начинаешься|начинается|начинаемся|начинаетесь|начинаются;imp=начинайся|начинайтесь	начаться	-	0	pres=начнусь|начнёшься|начнётся|начнёмся|начнётесь|начнутся;imp=начнись|начнитесь	commencer (commence)	commence	a commencé	-	-	Урок начинается в девять.	Le cours commence à neuf heures.
+происходить	происход	2	imp=происходи|происходите;1sg=происхожу	произойти	-	0	pres=произойду|произойдёшь|произойдёт|произойдём|произойдёте|произойдут;past=произошёл|произошла|произошло|произошли;imp=произойди|произойдите	se produire	se produit	s'est produit	-	-	Что происходит?	Que se passe-t-il ?
+случаться	случа	1	imp=случайся|случайтесь	случиться	случ	2	1sg=случусь;imp=случись|случитесь	arriver (survenir)	arrive	s'est produit	-	-	Что случилось?	Qu'est-ce qui est arrivé ?
+умирать	умира	1	-	умереть	-	0	pres=умру|умрёшь|умрёт|умрём|умрёте|умрут;past=умер|умерла|умерло|умерли;imp=умри|умрите	mourir	meurs	je suis mort	-	-	Старые традиции умирают медленно.	Les vieilles traditions meurent lentement.
+рождаться	рожда	1	-	родиться	род	2	1sg=рожусь	naître	naîs	je suis né	в Париже	à Paris	-	-
+тянуть	тя	1	1sg=тяну	потянуть	потя	1	1sg=потяну	tirer	tire	j'ai tiré	канат	la corde	-	-
+толкать	толка	1	-	толкнуть	толкн	1	1sg=толкну	pousser	pousse	j'ai poussé	тележку	le chariot	-	-
+бросать	броса	1	-	бросить	брос	2	1sg=брошу	jeter	jette	j'ai jeté	мусор в урну	les ordures	-	-
+ловить	лов	2	1sg=ловлю	поймать	пойма	1	1sg=поймаю	attraper	attrape	j'ai attrapé	мяч	le ballon	-	-
+достигать	достига	1	-	достигнуть	достигн	1	past=достиг|достигла|достигло|достигли;imp=достигни|достигните;1sg=достигну	atteindre	atteins	j'ai atteint	цели	mon but	-	-
+падать	пада	1	-	упасть	-	0	pres=упаду|упадёшь|упадёт|упадём|упадёте|упадут;past=упал|упала|упало|упали;imp=упади|упадите	tomber	tombe	je suis tombé	на terre	par terre	-	-
+подниматься	поднима	1	-	подняться	подним	1	pres=поднимусь|поднимешься|поднимется|поднимемся|подниметесь|поднимутся	monter	monte	je suis monté	по лестнице	l'escalier	-	-
+спускаться	спуска	1	-	спуститься	спуст	2	1sg=спущусь;past=спустился|спустилась|спустилось|спустились	descendre	descends	je suis descendu	в подвал	à la cave	-	-
+оставаться	-	0	pres=остаюсь|остаёшься|остаётся|остаёмся|остаётесь|остаются;imp=оставайся|оставайтесь	остаться	-	0	pres=останусь|останешься|останется|останемся|останетесь|останутся;imp=останься|останьтесь	rester	reste	je suis resté	дома	à la maison	-	-
+возвращаться	возвраща	1	-	вернуться	вер	1	1sg=вернусь;imp=вернись|вернитесь	rentrer	rentre	je suis rentré	домой	à la maison	-	-
+просить	прос	2	1sg=прошу	попросить	попрос	2	1sg=попрошу	demander (prier)	prie	j'ai prié	о помощи	de l'aide	-	-
+обещать	обеща	1	-	пообещать	пообеща	1	-	promettre	promets	j'ai promis	Я обещаю прийти вовремя.	Je promets d'arriver à l'heure.	-	-
+предлагать	предлага	1	-	предложить	предлож	2	1sg=предложу	proposer	propose	j'ai proposé	план	un plan	-	-
+отказываться	отказыва	1	-	отказаться	отка	1	pres=откажусь|откажешься|откажется|откажемся|откажетесь|откажутся;imp=откажись|откажитесь	refuser	refuse	j'ai refusé	от помощи	toute aide	-	-
+соглашаться	соглаша	1	-	согласиться	соглаш	2	1sg=соглашусь;imp=согласись|согласитесь	être d'accord	suis d'accord	j'ai accepté	с тобой	avec toi	-	-
+выигрывать	выигрыва	1	-	выиграть	выигр	1	1sg=выиграю	gagner	gagne	j'ai gagné	матч	le match	-	-
+проигрывать	проигрыва	1	-	проиграть	проигр	1	1sg=проиграю	perdre (match)	perds	j'ai perdu	партию	la partie	-	-
+уставать	-	0	pres=устаю|устаёшь|устаёт|устаём|устаёте|устают;imp=уставай|уставайте	устать	-	0	pres=устану|устанешь|устанет|устанем|устанете|устанут;imp=устань|устаньте	se fatiguer	me fatigue	je me suis fatigué	от работы	au travail	-	-
+отдыхать	отдыха	1	-	отдохнуть	отдох	1	1sg=отдохну	se reposer	me repose	je me suis reposé	после обеда	après le déjeuner	-	-
+просыпаться	просыпа	1	-	проснуться	прос	1	pres=проснусь|проснешься|проснется|проснемся|проснетесь|проснутся;past=проснулся|проснулась|проснулось|проснулись;imp=проснись|проснитесь	se réveiller	me réveille	je me suis réveillé	рано	tôt	-	-
+будить	буд	2	1sg=бужу	разбудить	разбуд	2	1sg=разбужу	réveiller	réveille	j'ai réveillé	сына	mon fils	-	-
+ложиться	лож	2	1sg=ложусь	лечь	-	0	pres=лягу|ляжешь|ляжет|ляжем|ляжете|лягут;past=лёг|легла|легло|легли;imp=ляг|лягте	se coucher	me couche	je me suis couché	поздно	tard	-	-
+одевать	одева	1	-	одеть	оде	1	1sg=одену	habiller	habille	j'ai habillé	ребёнка	l'enfant	-	-
+одеваться	одева	1	-	одеться	оде	1	1sg=оденусь;imp=оденься|оденьтесь	s'habiller	m'habille	je me suis habillé	быстро	rapidement	-	-
+бриться	бре	1	1sg=бреюсь	побриться	побре	1	1sg=побреюсь	se raser	me rase	je me suis rasé	утром	le matin	-	-
+строить	стро	2	1sg=строю	построить	постро	2	1sg=построю	construire	construis	j'ai construit	дом	une maison	-	-
+чинить	чин	2	1sg=чиню	починить	почин	2	1sg=починю	réparer	répare	j'ai réparé	машину	la voiture	-	-
+ломать	лома	1	-	сломать	слома	1	-	casser	casse	j'ai cassé	игрушку	un jouet	-	-
+сохранять	сохраня	1	-	сохранить	сохран	2	1sg=сохраню	conserver	conserve	j'ai conservé	документы	les documents	-	-
+хранить	хран	2	1sg=храню	-	-	0	-	garder	garde	j'ai gardé	секрет	un secret	-	-
+терять	теря	1	-	потерять	потеря	1	-	perdre	perds	j'ai perdu	билет	mon billet	-	-
+прятать	прят	1	pres=прячу|прячешь|прячет|прячем|прячете|прячут;imp=прячь|прячьте	спрятать	прят	1	pres=спрячу|спрячешь|спрячет|спрячем|спрячете|спрячут;imp=спрячь|спрячьте	cacher	cache	j'ai caché	деньги	l'argent	-	-
+появляться	появля	1	-	появиться	появ	2	1sg=появлюсь	apparaître	apparais	j'apparais	-	-	Радуга появляется после дождя.	L'arc-en-ciel apparaît après la pluie.
+исчезать	исчеза	1	-	исчезнуть	исчезн	1	past=исчез|исчезла|исчезло|исчезли;imp=исчезни|исчезните;1sg=исчезну	disparaître	disparais	j'ai disparu	в толпе	dans la foule	-	-
+приходить	приход	2	1sg=прихожу	прийти	-	0	pres=приду|придёшь|придёт|придём|придёте|придут;past=пришёл|пришла|пришло|пришли;imp=приди|придите	venir	viens	je suis venu	к друзьям	chez mes amis	-	-
+уходить	уход	2	1sg=ухожу	уйти	-	0	pres=уйду|уйдёшь|уйдёт|уйдём|уйдёте|уйдут;past=ушёл|ушла|ушло|ушли;imp=уйди|уйдите	partir	pars	je suis parti	на работу	au travail	-	-
+ждать	жд	1	pres=жду|ждёшь|ждёт|ждём|ждёте|ждут	подождать	подожд	1	pres=подожду|подождёшь|подождёт|подождём|подождёте|подождут	attendre	attends	j'ai attendu	автобус	le bus	-	-
+опаздывать	опаздыва	1	-	опоздать	опозда	1	-	arriver en retard	arrive en retard	je suis arrivé en retard	на урок	au cours	-	-
+торопиться	тороп	2	1sg=тороплюсь	поторопиться	потороп	2	1sg=потороплюсь	se dépêcher	me dépêche	je me suis dépêché	на встречу	au rendez-vous	-	-
+спешить	спеш	2	1sg=спешу	поспешить	поспеш	2	1sg=поспешу	se presser	me presse	je me suis pressé	домой	de rentrer	-	-
+ехать	-	0	pres=еду|едешь|едет|едем|едете|едут;past=ехал|ехала|ехало|ехали;imp=езжай|езжайте	поехать	-	0	pres=поеду|поедешь|поедет|поедем|поедете|поедут;imp=поезжай|поезжайте	aller (en véhicule)	vais	je suis allé	на дачу	à la campagne	-	-
+водить	вод	2	1sg=вожу	-	-	0	-	conduire (souvent)	conduis	j'ai conduit	машину	la voiture	-	-
+угадывать	угадыва	1	-	угадать	угада	1	-	deviner	devine	j'ai deviné	загадку	une devinette	-	-
+решать	реша	1	-	решить	реш	2	1sg=решу	résoudre / décider	résous	j'ai résolu	уравнение	une équation	-	-
+зарабатывать	зарабатыва	1	-	заработать	заработа	1	-	gagner (de l'argent)	gagne	j'ai gagné	деньги	de l'argent	-	-
+тратить	трат	2	1sg=трачу	потратить	потрат	2	1sg=потрачу	dépenser	dépense	j'ai dépensé	деньги	de l'argent	-	-
+копить	коп	2	1sg=коплю	накопить	накоп	2	1sg=накоплю	économiser	économise	j'ai économisé	на отпуск	pour les vacances	-	-
+мешать	меша	1	-	помешать	помеша	1	-	déranger	dérange	j'ai dérangé	-	-	Не мешай мне работать.	Ne me dérange pas pendant que je travaille.
+спасать	спаса	1	-	спасти	спас	1	1sg=спасу;past=спас|спасла|спасло|спасли	sauver	sauve	j'ai sauvé	ребёнка	un enfant	-	-
+защищать	защища	1	-	защитить	защит	2	1sg=защищу	protéger	protège	j'ai protégé	природу	la nature	-	-
+нападать	напада	1	-	напасть	-	0	pres=нападу|нападёшь|нападёт|нападём|нападёте|нападут;past=напал|напала|напало|напали;imp=напади|нападите	attaquer	attaque	j'ai attaqué	первым	le premier	-	-
+стрелять	стреля	1	-	выстрелить	выстрел	2	1sg=выстрелю	tirer (avec arme)	tire	j'ai tiré	в цель	sur la cible	-	-
+побеждать	побежда	1	imp=побеждай|побеждайте	победить	-	0	pres=победишь|победит|победим|победите|победят;imp=победи|победите	gagner (vaincre)	vaincs	j'ai vaincu	-	-	Мы победим в этом матче.	Nous gagnerons ce match.
+сдавать	-	0	pres=сдаю|сдаёшь|сдаёт|сдаём|сдаёте|сдают;imp=сдавай|сдавайте	сдать	-	0	pres=сдам|сдашь|сдаст|сдадим|сдадите|сдадут;past=сдал|сдала|сдало|сдали;imp=сдай|сдайте	remettre / passer (examen)	passe	j'ai passé	экзамен	un examen	-	-
+поступать	поступа	1	-	поступить	поступ	2	1sg=поступлю	entrer (dans une école)	entre	je suis entré	в университет	dans une université	-	-
+выпускать	выпуска	1	-	выпустить	выпуст	2	1sg=выпущу	produire / libérer	produis	j'ai produit	-	-	Завод выпускает автомобили.	L'usine produit des voitures.
+вспоминать	вспомина	1	-	вспомнить	вспомн	2	1sg=вспомню	se rappeler	me rappelle	je me suis rappelé	детство	mon enfance	-	-
+пропускать	пропуска	1	-	пропустить	пропуст	2	1sg=пропущу	manquer / laisser passer	manque	j'ai manqué	лекции	des cours	-	-
+отставать	-	0	pres=отстаю|отстаёшь|отстаёт|отстаём|отстаёте|отстают;imp=отставай|отставайте	отстать	-	0	pres=отстану|отстанешь|отстанет|отстанем|отстанете|отстанут;imp=отстань|отстаньте	rester en retard	reste à la traîne	je suis resté à la traîne	-	-	Не отставай от группы!	Ne reste pas à la traîne du groupe !
+догонять	догоня	1	-	догнать	-	0	pres=догоню|догонишь|догонит|догоним|догоните|догонят;imp=догони|догоните	rattraper	rattrape	j'ai rattrapé	автобус	le bus	-	-
+обгонять	обгоня	1	-	обогнать	-	0	pres=обгоню|обгонишь|обгонит|обгоним|обгоните|обгонят;imp=обгони|обгоните	dépasser	dépasse	j'ai dépassé	все машины	toutes les voitures	-	-
+участвовать	-	0	pres=участвую|участвуешь|участвует|участвуем|участвуете|участвуют;imp=участвуй|участвуйте	поучаствовать	-	0	pres=поучаствую|поучаствуешь|поучаствует|поучаствуем|поучаствуете|поучаствуют;imp=поучаствуй|поучаствуйте	participer	participe	j'ai participé	в конкурсе	à un concours	-	-
+бороться	-	0	pres=борюсь|борешься|борется|боремся|боретесь|борются;imp=борись|боритесь	побороться	-	0	pres=поборюсь|поборишься|поборется|поборемся|поборетесь|поборются;imp=поборись|поборитесь	lutter	lutte	j'ai lutté	за справедливость	pour la justice	-	-
+стараться	стара	1	-	постараться	постара	1	-	s'efforcer	m'efforce	je me suis efforcé	изо всех сил	au maximum	-	-
+привыкать	привыка	1	-	привыкнуть	привыкн	1	1sg=привыкну	s'habituer	m'habitue	je me suis habitué	к климату	au climat	-	-
+уважать	уважа	1	-	-	-	0	-	respecter	respecte	j'ai respecté	родителей	mes parents	-	-
+ненавидеть	ненавид	2	1sg=ненавижу	возненавидеть	возненавид	2	1sg=возненавижу	haïr	hais	j'ai haï	ложь	le mensonge	-	-
+обожать	обожа	1	-	-	-	0	-	adorer	adore	j'ai adoré	мороженое	la glace	-	-
+предпочитать	предпочита	1	-	предпочесть	-	0	pres=предпочту|предпочтёшь|предпочтёт|предпочтём|предпочтёте|предпочтут;past=предпочёл|предпочла|предпочло|предпочли;imp=предпочти|предпочтите	préférer	préfère	j'ai préféré	кофе	le café	-	-
+ценить	цен	2	1sg=ценю	-	-	0	-	apprécier	apprécie	j'ai apprécié	-	-	Я ценю твою помощь.	J'apprécie ton aide.
+зависеть	завис	2	1sg=завишу	-	-	0	-	dépendre (de)	dépends	j'ai dépendu	от погоды	du temps qu'il fait	-	-
+влиять	влия	1	-	повлиять	повлия	1	-	influencer	influence	j'ai influencé	на людей	les gens	-	-
+напоминать	напомина	1	-	напомнить	напомн	2	1sg=напомню	rappeler	rappelle	j'ai rappelé	о встрече	le rendez-vous	-	-
+выражать	выража	1	-	выразить	выраз	2	1sg=выражу	exprimer	exprime	j'ai exprimé	мнение	mon avis	-	-
+сообщать	сообща	1	-	сообщить	сообщ	2	1sg=сообщу	informer	informe	j'ai informé	новости	des nouvelles	-	-
+обсуждать	обсужда	1	-	обсудить	обсуд	2	1sg=обсужу	discuter	discute	j'ai discuté	план на выходные	les plans du week-end	-	-
+разговаривать	разговарива	1	-	поговорить	поговор	2	1sg=поговорю	parler / discuter	parle	j'ai parlé	по телефону	au téléphone	-	-
+звонить	звон	2	1sg=звоню	позвонить	позвон	2	1sg=позвоню	téléphoner	téléphone	j'ai téléphoné	родителям	à mes parents	-	-
+соединять	соединя	1	-	соединить	соедин	2	1sg=соединю	connecter / relier	connecte	j'ai connecté	компьютер к интернету	l'ordinateur à Internet	-	-
+предупреждать	предупрежда	1	-	предупредить	предупред	2	1sg=предупрежу	prévenir	préviens	j'ai prévenu	об опасности	du danger	-	-
+описывать	описыва	1	-	описать	описа	1	-	décrire	décris	j'ai décrit	место	l'endroit	-	-
+перечислять	перечисля	1	-	перечислить	перечисл	2	1sg=перечислю	énumérer	énumère	j'ai énuméré	все причины	toutes les raisons	-	-
+называть	называ	1	-	назвать	назов	1	1sg=назову;past=назвал|назвала|назвало|назвали;pres=назову|назовёшь|назовёт|назовём|назовёте|назовут	nommer / appeler	nomme	j'ai nommé	это имя	ce nom	-	-
+считать	счита	1	-	посчитать	посчита	1	-	compter / considérer	compte	j'ai compté	деньги	l'argent	-	-
+мечтать	мечта	1	-	-	-	0	-	rêver	rêve	j'ai rêvé	о путешествиях	de voyages	-	-
+воображать	вообража	1	-	вообразить	воображ	2	pres=воображу|вообразишь|вообразит|вообразим|вообразите|вообразят;imp=вообрази|вообразите	imaginer	imagine	j'ai imaginé	Будущее	le futur	-	-
+предполагать	предполага	1	-	предположить	предполож	2	1sg=предположу	supposer	suppose	j'ai supposé	что это правда	que c'est vrai	-	-
+сравнивать	сравнива	1	-	сравнить	сравн	2	1sg=сравню	comparer	compare	j'ai comparé	два варианта	deux options	-	-
+различать	различа	1	-	различить	различ	2	1sg=различу	distinguer	distingue	j'ai distingué	цвета	des couleurs	-	-
+выполнять	выполня	1	-	выполнить	выполн	2	1sg=выполню	accomplir / exécuter	accomplis	j'ai accompli	задание	une tâche	-	-
+справляться	справля	1	-	справиться	справ	2	1sg=справлюсь;imp=справься|справьтесь	se débrouiller / venir à bout	me débrouille	je me suis débrouillé	с трудностями	avec les difficultés	-	-
+успевать	успева	1	-	успеть	успе	1	1sg=успею	arriver à temps	arrive à temps	je suis arrivé à temps	на поезд	à mon train	-	-
+устанавливать	устанавлива	1	-	установить	установ	2	1sg=установлю	installer / établir	installe	j'ai installé	программу	un logiciel	-	-
+включать	включа	1	-	включить	включ	2	1sg=включу	allumer / inclure	allume	j'ai allumé	телевизор	la télévision	-	-
+выключать	выключа	1	-	выключить	выключ	2	1sg=выключу	éteindre	éteins	j'ai éteint	свет	la lumière	-	-
+заряжать	заряжа	1	-	зарядить	заряд	2	1sg=заряжу	charger / armer	charge	j'ai chargé	телефон	le téléphone	-	-
+печатать	печата	1	-	напечатать	напечата	1	-	imprimer / taper	imprime	j'ai imprimé	документ	un document	-	-
+радоваться	-	0	pres=радуюсь|радуешься|радуется|радуемся|радуетесь|радуются;imp=радуйся|радуйтесь	обрадоваться	-	0	pres=обрадуюсь|обрадуешься|обрадуется|обрадуемся|обрадуетесь|обрадуются;imp=обрадуйся|обрадуйтесь	se réjouir	me réjouis	je me suis réjoui	новостям	de la nouvelle	-	-
+удивляться	удивля	1	-	удивиться	удив	2	1sg=удивлюсь;imp=удивись|удивитесь	s'étonner	m'étonne	je me suis étonné	своей удаче	de ma chance	-	-
+волноваться	-	0	pres=волнуюсь|волнуешься|волнуется|волнуемся|волнуетесь|волнуются;imp=волнуйся|волнуйтесь	разволноваться	-	0	pres=разволнуюсь|разволнуешься|разволнуется|разволнуемся|разволнуетесь|разволнуются;imp=разволнуйся|разволнуйтесь	s'inquiéter	m'inquiète	je me suis inquiété	перед экзаменом	avant l'examen	-	-
+завидовать	-	0	pres=завидую|завидуешь|завидует|завидуем|завидуете|завидуют;imp=завидуй|завидуйте	позавидовать	-	0	pres=позавидую|позавидуешь|позавидует|позавидуем|позавидуете|позавидуют;imp=позавидуй|позавидуйте	envier	envie	j'ai envi	чужому успеху	au succès des autres	-	-
+обижаться	обижа	1	-	обидеться	оби	1	pres=обижусь|обидишься|обидится|обидимся|обидитесь|обидятся;imp=обидься|обидьтесь	se vexer	me vexe	je me suis vexé	на шутку	d'une plaisanterie	-	-
+прощать	проща	1	-	простить	прост	2	1sg=прощу;past=простил|простила|простило|простили;imp=прости|простите	pardonner	pardonne	j'ai pardonné	его ошибки	ses erreurs	-	-
+грустить	груст	2	1sg=грущу	загрустить	загруст	2	1sg=загрущу	être triste	suis triste	j'étais triste	по друзьям	à mes amis	-	-
+договариваться	договарива	1	-	договориться	договор	2	1sg=договорюсь;imp=договорись|договоритесь	se mettre d'accord	mets d'accord	nous nous sommes mis d'accord	о цене	sur le prix	-	-
+приглашать	приглаша	1	-	пригласить	приглаш	2	1sg=приглашу	inviter	invite	j'ai invité	гостей	des invités	-	-
+знакомиться	знаком	2	1sg=знакомлюсь	познакомиться	познаком	2	1sg=познакомлюсь;imp=познакомься|познакомьтесь	faire connaissance	fais connaissance	j'ai fait connaissance	с новыми людьми	de nouvelles personnes	-	-
+представляться	представля	1	-	представиться	представ	2	1sg=представлюсь;imp=представься|представьтесь	se présenter	me présente	je me suis présenté	коллегам	à mes collègues	-	-
+заглядывать	заглядыва	1	-	заглянуть	загля	1	1sg=загляну	jeter un coup d'œil	jette un coup d'œil	j'ai jeté un coup d'œil	в словарь	dans le dictionnaire	-	-
+путешествовать	-	0	pres=путешествую|путешествуешь|путешествует|путешествуем|путешествуете|путешествуют;imp=путешествуй|путешествуйте	-	-	0	-	voyager	voyage	j'ai voyagé	по миру	autour du monde	-	-
+бронировать	брони	2	1sg=бронирую	забронировать	заброни	2	1sg=забронирую	réserver	réserve	j'ai réservé	отель	une chambre d'hôtel	-	-
+осматривать	осматрива	1	-	осмотреть	осмотр	2	1sg=осмотрю	visiter / examiner	examine	j'ai examiné	достопримечательности	les monuments	-	-
+переезжать	переезжа	1	-	переехать	пере	1	1sg=перееду	déménager	déménage	j'ai déménagé	в новую квартиру	dans un nouvel appartement	-	-
+поселяться	поселя	1	-	поселиться	посел	2	1sg=поселюсь	s'installer	m'installe	je me suis installé	у моря	au bord de la mer	-	-
+гостить	гост	2	1sg=гощу	погостить	погост	2	1sg=погощу	être invité (chez qqn)	suis l'hôte	j'ai été l'hôte	у бабушки	chez ma grand-mère	-	-
+навещать	навеща	1	-	навестить	навест	2	1sg=навещу	rendre visite	rends visite	j'ai rendu visite	к друзьям	à mes amis	-	-
+владеть	владе	1	-	овладеть	овладе	1	-	posséder / maîtriser	possède	j'ai maîtrisé	языком	la langue	-	-
+обладать	облада	1	-	-	-	0	-	posséder / disposer de	possède	j'ai possédé	талантом	du talent	-	-
+заказывать	заказыва	1	-	заказать	закаж	1	imp=закажи|закажите;1sg=закажу	commander	commande	j'ai commandé	ужин	le dîner	-	-
+подавать	-	0	pres=подаю|подаёшь|подаёт|подаём|подаёте|подают;imp=подавай|подавайте	подать	-	0	pres=подам|подашь|подаст|подадим|подадите|подадут;imp=подай|подайте	servir	sers	j'ai servi	блюдо	le plat	-	-
+солить	сол	2	1sg=солю	посолить	посол	2	1sg=посолю	saler	sale	j'ai salé	суп	la soupe	-	-
+добавлять	добавля	1	-	добавить	добав	2	1sg=добавлю	ajouter	ajoute	j'ai ajouté	сахар	du sucre	-	-
+зажигать	зажига	1	-	зажечь	-	0	pres=зажгу|зажжёшь|зажжёт|зажжём|зажжёте|зажгут;past=зажёг|зажгла|зажгло|зажгли;imp=зажги|зажгите	allumer	allume	j'ai allumé	свечу	une bougie	-	-
+гасить	гас	2	1sg=гашу	погасить	погас	2	1sg=погашу	éteindre	éteins	j'ai éteint	свет	la lumière	-	-
+вытирать	вытира	1	-	вытереть	-	0	pres=вытру|вытрешь|вытрет|вытрем|вытрете|вытрут;past=вытер|вытерла|вытерло|вытерли;imp=вытри|вытрите	essuyer	essuie	j'ai essuyé	руки	les mains	-	-
+подметать	подмета	1	-	подмести	-	0	pres=подмету|подметёшь|подметёт|подметём|подметёте|подметут;past=подмёл|подмела|подмело|подмели;imp=подмети|подметите	balayer	balaie	j'ai balayé	пол	le sol	-	-
+гладить	глад	2	1sg=глажу	погладить	поглад	2	1sg=поглажу	repasser	repasse	j'ai repassé	рубашку	la chemise	-	-
+вешать	веша	1	-	повесить	повес	2	1sg=повешу	accrocher	accroche	j'ai accroché	пальто	mon manteau	-	-
+надевать	надева	1	-	надеть	наде	1	1sg=надену	mettre (un vêtement)	mets	j'ai mis	пальто	mon manteau	-	-
+греть	гре	1	-	нагреть	нагре	1	-	chauffer	chauffe	j'ai chauffé	воду	de l'eau	-	-
+остывать	остыва	1	-	остыть	ост	1	1sg=остыну	refroidir	refroidit	a refroidi	-	-	Чай остывает.	Le thé refroidit.
+кипятить	кипят	2	1sg=кипячу	вскипятить	вскипят	2	1sg=вскипячу	faire bouillir	fais bouillir	j'ai fait bouillir	молоко	du lait	-	-
+замораживать	заморажива	1	-	заморозить	замороз	2	1sg=заморожу	congeler	congèle	j'ai congelé	мясо	la viande	-	-
+размораживать	разморажива	1	-	разморозить	размороз	2	1sg=разморожу	décongeler	décongèle	j'ai décongelé	рыбу	du poisson	-	-
+заворачивать	заворачива	1	-	завернуть	заверн	1	1sg=заверну	envelopper	enveloppe	j'ai enveloppé	подарок	un cadeau	-	-
+развязывать	развязыва	1	-	развязать	развя	1	pres=развяжу|развяжешь|развяжет|развяжем|развяжете|развяжут;imp=развяжи|развяжите	dénouer	dénoue	j'ai dénoué	шнурки	mes lacets	-	-
+связывать	связыва	1	-	-	-	-	-	nouer / tricoter	noue	j'ai tricoté	свитер	un pull	-	-
+вязать	вя	1	pres=вяжу|вяжешь|вяжет|вяжем|вяжете|вяжут;imp=вяжи|вяжите	связать	вя	1	pres=свяжу|свяжешь|свяжет|свяжем|свяжете|свяжут;imp=свяжи|свяжите	tricoter	tricote	j'ai tricoté	шарф	une écharpe	-	-
+шить	ш	1	1sg=шью;pres=шью|шьёшь|шьёт|шьём|шьёте|шьют	сшить	-	0	pres=сошью|сошьёшь|сошьёт|сошьём|сошьёте|сошьют;imp=сшей|сшейте	coudre	couds	j'ai cousu	платье	une robe	-	-
+надоедать	-	0	pres=надоедаю|надоедаешь|надоедает|надоедаем|надоедаете|надоедают;imp=надоедай|надоедайте	надоесть	-	0	pres=надоем|надоешь|надоест|надоедим|надоедите|надоедят;past=надоел|надоела|надоело|надоели	embêter / lasser	embête	a lassé	этот шум	ce bruit	-	-
+
+аплодировать	аплодиру	1	-	-	-	0	-	applaudir	applaudis	j'ai applaudi	-	-	Зрители аплодируют артистам.	Les spectateurs applaudissent les artistes.
+бить	-	0	pres=бью|бьёшь|бьёт|бьём|бьёте|бьют;imp=бей|бейте	побить	-	0	pres=побью|побьёшь|побьёт|побьём|побьёте|побьют;imp=побей|побейте	frapper	frappe	j'ai frappé	по столу	sur la table	-	-
+беречь	-	0	pres=берегу|бережёшь|бережёт|бережём|бережёте|берегут;past=берёг|берегла|берегло|берегли;imp=береги|берегите	поберечь	-	0	pres=поберегу|побережёшь|побережёт|побережём|побережёте|поберегут;past=поберёг|поберегла|поберегло|поберегли;imp=побереги|поберегите	protéger / prendre soin de	protège	j'ai protégé	природу	la nature	-	-
+беспокоить	беспоко	2	-	побеспокоить	побеспоко	2	-	déranger / inquiéter	dérange	j'ai dérangé	маму	maman	-	-
+болеть	боле	1	-	заболеть	заболе	1	-	être malade / tomber malade	suis malade	suis tombé malade	гриппом	de la grippe	-	-
+валяться	валя	1	-	-	-	0	-	être allongé / traîner (au lit)	traîne	j'ai traîné	в кровати	dans le lit	-	-
+везти	-	0	pres=везу|везёшь|везёт|везём|везёте|везут;past=вёз|везла|везло|везли;imp=вези|везите	повезти	-	0	pres=повезу|повезёшь|повезёт|повезём|повезёте|повезут;past=повёз|повезла|повезло|повезли;imp=повези|повезите	transporter (en véhicule)	transporte	j'ai transporté	товары	des marchandises	-	-
+вертеть	верт	2	1sg=верчу	-	-	0	-	faire tourner / tourner (qqch)	fais tourner	j'ai fait tourner	ключ	la clé	-	-
+весить	вес	2	1sg=вешу;imp=весь|весьте	-	-	0	-	peser	pèse	a pesé	-	-	Этот чемодан весит десять килограммов.	Cette valise pèse dix kilos.
+воевать	вою	1	imp=вой|войте	-	-	0	-	faire la guerre / se battre	me bats	je me suis battu	-	-	Мой прадед воевал во Второй мировой войне.	Mon arrière-grand-père a fait la guerre pendant la Seconde Guerre mondiale.
+гнать	гон	2	-	погнать	погон	2	-	chasser / poursuivre (faire fuir)	chasse	j'ai chassé	стадо	le troupeau	-	-
+двигаться	двига	1	-	двинуться	двин	1	-	bouger / se déplacer	bouge	j'ai bougé	медленно	lentement	-	-
+держать	держ	2	1sg=держу	-	-	0	-	tenir	tiens	j'ai tenu	ребёнка за руку	mon enfant par la main	-	-
+дышать	дыш	2	1sg=дышу	-	-	0	-	respirer	respire	j'ai respiré	глубоко	profondément	-	-
+жать	-	0	pres=жму|жмёшь|жмёт|жмём|жмёте|жмут;imp=жми|жмите	пожать	-	0	pres=пожму|пожмёшь|пожмёт|пожмём|пожмёте|пожмут;imp=пожми|пожмите	serrer (la main)	serre	j'ai serré	руку	la main	-	-
+жертвовать	жертву	1	-	пожертвовать	пожертву	1	-	sacrifier / faire don de	donne	j'ai donné	деньги	de l'argent	-	-
+здороваться	здорова	1	-	поздороваться	поздорова	1	-	saluer	salue	j'ai salué	с соседом	le voisin	-	-
+задавать	-	0	pres=задаю|задаёшь|задаёт|задаём|задаёте|задают;imp=задавай|задавайте	задать	-	0	pres=задам|задашь|задаст|зададим|зададите|зададут;imp=задай|задайте	poser (une question)	pose	j'ai posé	вопрос	une question	-	-
+занимать	занима	1	-	занять	-	0	pres=займу|займёшь|займёт|займём|займёте|займут;imp=займи|займите	occuper / prendre (de la place)	occupe	j'ai occupé	место	une place	-	-
+значить	знач	2	1sg=значу;imp=значь|значьте	-	-	0	-	signifier	signifie	a signifié	-	-	Это значит очень много для меня.	Cela signifie énormément pour moi.
+избегать	избега	1	-	избежать	-	0	pres=избегу|избежишь|избежит|избежим|избежите|избегут;imp=избеги|избегите	éviter	évite	j'ai évité	ошибок	des erreurs	-	-
+извиняться	извиня	1	-	извиниться	-	0	pres=извинюсь|извинишься|извинится|извинимся|извинитесь|извинятся;imp=извинись|извинитесь	s'excuser	m'excuse	je me suis excusé	за опоздание	pour mon retard	-	-
+казаться	каж	1	-	-	-	0	-	sembler	semble	a semblé	-	-	Он кажется очень усталым.	Il semble très fatigué.
+класть	-	0	pres=кладу|кладёшь|кладёт|кладём|кладёте|кладут;imp=клади|кладите	положить	полож	2	1sg=положу	poser / mettre (à plat)	pose	j'ai posé	книгу на стол	le livre sur la table	-	-
+кормить	корм	2	1sg=кормлю	накормить	накорм	2	1sg=накормлю	nourrir	nourris	j'ai nourri	кошку	le chat	-	-
+купаться	купа	1	-	искупаться	искупа	1	-	se baigner	me baigne	je me suis baigné	в реке	dans la rivière	-	-
+лить	-	0	pres=лью|льёшь|льёт|льём|льёте|льют;imp=лей|лейте	полить	-	0	pres=полью|польёшь|польёт|польём|польёте|польют;imp=полей|полейте	verser / arroser	verse	j'ai versé	воду	de l'eau	-	-
+молчать	молч	2	1sg=молчу	замолчать	замолч	2	1sg=замолчу	se taire / garder le silence	me tais	je me suis tu	весь урок	toute la leçon	-	-
+наблюдать	наблюда	1	-	-	-	0	-	observer	observe	j'ai observé	за птицами	les oiseaux	-	-
+нажимать	нажима	1	-	нажать	-	0	pres=нажму|нажмёшь|нажмёт|нажмём|нажмёте|нажмут;imp=нажми|нажмите	appuyer (sur)	appuie	j'ai appuyé	на кнопку	sur le bouton	-	-
+нравиться	нрав	2	pres=нравлюсь|нравишься|нравится|нравимся|нравитесь|нравятся;imp=нравься|нравьтесь	понравиться	-	0	pres=понравлюсь|понравишься|понравится|понравимся|понравитесь|понравятся;imp=понравься|понравьтесь	plaire	plais	a plu	-	-	Мне нравится эта песня.	Cette chanson me plaît.
+носить	нос	2	1sg=ношу	-	-	0	-	porter (habituellement)	porte	j'ai porté	сумку	le sac	-	-
+обманывать	обманыва	1	-	обмануть	обман	1	-	tromper	trompe	j'ai trompé	начальника	mon patron	-	-
+отмечать	отмеча	1	-	отметить	отмет	2	1sg=отмечу;imp=отметь|отметьте	noter / marquer	note	j'ai noté	в тетради	dans le cahier	-	-
+останавливаться	останавлива	1	-	остановиться	-	0	pres=остановлюсь|остановишься|остановится|остановимся|остановитесь|остановятся;imp=остановись|остановитесь	s'arrêter	m'arrête	je me suis arrêté	у магазина	devant le magasin	-	-
+передавать	-	0	pres=передаю|передаёшь|передаёт|передаём|передаёте|передают;imp=передавай|передавайте	передать	-	0	pres=передам|передашь|передаст|передадим|передадите|передадут;imp=передай|передайте	transmettre / passer (donner)	transmets	j'ai transmis	привет маме	le bonjour à ma mère	-	-
+переставать	перестава	1	-	перестать	-	0	pres=перестану|перестанешь|перестанет|перестанем|перестанете|перестанут;imp=перестань|перестаньте	cesser (de)	cesse	j'ai cessé	курить	de fumer	-	-
+плавать	плава	1	-	-	-	0	-	nager (multidirectionnel)	nage	j'ai nagé	в бассейне	dans la piscine	-	-
+плыть	-	0	pres=плыву|плывёшь|плывёт|плывём|плывёте|плывут;imp=плыви|плывите	-	-	0	-	nager (unidirectionnel)	nage	j'ai nagé	к берегу	vers la rive	-	-
+поворачивать	поворачива	1	-	повернуть	повер	1	pres=поверну|повернёшь|повернёт|повернём|повернёте|повернут;imp=поверни|поверните	tourner	tourne	j'ai tourné	направо	à droite	-	-
+попадать	попада	1	-	попасть	-	0	pres=попаду|попадёшь|попадёт|попадём|попадёте|попадут;imp=попади|попадите	arriver (quelque part) / se retrouver	arrive	je suis arrivé	в аэропорт	à l'aéroport	-	-
+посылать	посыла	1	-	послать	-	0	pres=пошлю|пошлёшь|пошлёт|пошлём|пошлёте|пошлют;imp=пошли|пошлите	envoyer	envoie	j'ai envoyé	письмо	une lettre	-	-
+пускать	пуска	1	-	пустить	пуст	2	1sg=пущу	laisser entrer / lâcher	laisse entrer	j'ai laissé entrer	гостей	les invités	-	-
+разбивать	разбива	1	-	разбить	-	0	pres=разобью|разобьёшь|разобьёт|разобьём|разобьёте|разобьют;imp=разбей|разбейте	casser / briser	casse	j'ai cassé	окно	la fenêtre	-	-
+садиться	сад	2	1sg=сажусь;imp=садись|садитесь	сесть	-	0	pres=сяду|сядешь|сядет|сядем|сядете|сядут;imp=сядь|сядьте	s'asseoir	m'assois	je me suis assis	на стул	sur la chaise	-	-
+сажать	сажа	1	-	посадить	посад	2	1sg=посажу	faire asseoir / planter	plante	j'ai planté	дерево	un arbre	-	-
+сердиться	серд	2	1sg=сержусь	рассердиться	-	0	pres=рассержусь|рассердишься|рассердится|рассердимся|рассердитесь|рассердятся;imp=рассердись|рассердитесь	se fâcher	me fâche	je me suis fâché	из-за шума	à cause du bruit	-	-
+следить	след	2	1sg=слежу	-	-	0	-	surveiller / suivre (des yeux)	surveille	j'ai surveillé	за детьми	les enfants	-	-
+скучать	скуча	1	-	-	-	0	-	s'ennuyer / avoir le mal du pays	m'ennuie	je me suis ennuyé	по дому	de chez moi	-	-
+ссориться	ссор	2	imp=ссорься|ссорьтесь	поссориться	поссор	2	imp=поссорься|поссорьтесь	se disputer	me dispute	je me suis disputé	с другом	avec mon ami	-	-
+становиться	станов	2	1sg=становлюсь	стать	-	0	pres=стану|станешь|станет|станем|станете|станут;imp=стань|станьте	devenir	deviens	je suis devenu	сильнее	plus fort	-	-
+ставить	став	2	1sg=ставлю;imp=ставь|ставьте	поставить	постав	2	1sg=поставлю;imp=поставь|поставьте	mettre / poser (debout)	mets	j'ai mis	книгу на полку	le livre sur l'étagère	-	-
+страдать	страда	1	-	-	-	0	-	souffrir	souffre	j'ai souffert	от жары	de la chaleur	-	-
+стучать	стуч	2	1sg=стучу	постучать	постуч	2	1sg=постучу	frapper (à la porte)	frappe	j'ai frappé	в дверь	à la porte	-	-
+тереть	-	0	pres=тру|трёшь|трёт|трём|трёте|трут;past=тёр|терла|терло|терли;imp=три|трите	-	-	0	-	frotter	frotte	j'ai frotté	окно	la vitre	-	-
+терпеть	терп	2	1sg=терплю	-	-	0	-	supporter / endurer	supporte	j'ai supporté	боль	la douleur	-	-
+требовать	требу	1	-	потребовать	потребу	1	-	exiger / demander	exige	j'ai exigé	ответа	une réponse	-	-
+трогать	трога	1	-	тронуть	трон	1	-	toucher	touche	j'ai touché	картину	le tableau	-	-
+умываться	умыва	1	-	умыться	-	0	pres=умоюсь|умоешься|умоется|умоемся|умоетесь|умоются;past=умылся|умылась|умылось|умылись;imp=умойся|умойтесь	se laver (le visage)	me lave	je me suis lavé	холодной водой	à l'eau froide	-	-
+чувствовать	чувству	1	-	почувствовать	почувству	1	-	sentir / ressentir	sens	j'ai senti	холод	le froid	-	-
+хвалить	хвал	2	1sg=хвалю	похвалить	похвал	2	1sg=похвалю	féliciter / louer	félicite	j'ai félicité	сына	mon fils	-	-
+целовать	целу	1	-	поцеловать	поцелу	1	-	embrasser	embrasse	j'ai embrassé	дочь	ma fille	-	-
+существовать	существу	1	-	-	-	0	-	exister	existe	a existé	-	-	Эта традиция существует уже сто лет.	Cette tradition existe déjà depuis cent ans.
+замечать	замеча	1	-	заметить	замет	2	1sg=замечу;imp=заметь|заметьте	remarquer	remarque	j'ai remarqué	ошибку	l'erreur	-	-
+замерзать	замерза	1	-	замёрзнуть	замёрзн	1	past=замёрз|замёрзла|замёрзло|замёрзли	geler / avoir très froid	ai froid	j'ai eu froid	на улице	dehors	-	-
+гордиться	горд	2	1sg=горжусь	-	-	0	-	être fier (de)	suis fier	j'étais fier	сыном	de mon fils	-	-
+ошибаться	ошиба	1	-	ошибиться	-	0	pres=ошибусь|ошибёшься|ошибётся|ошибёмся|ошибётесь|ошибутся;past=ошибся|ошиблась|ошиблось|ошиблись;imp=ошибись|ошибитесь	se tromper	me trompe	je me suis trompé	в слове	dans le mot	-	-
+пробовать	пробу	1	-	попробовать	попробу	1	-	essayer / goûter	essaie	j'ai essayé	новое блюдо	un nouveau plat	-	-
+принимать	принима	1	-	принять	-	0	pres=приму|примешь|примет|примем|примете|примут;imp=прими|примите	recevoir / accepter	reçois	j'ai reçu	гостей	des invités	-	-
+звать	-	0	pres=зову|зовёшь|зовёт|зовём|зовёте|зовут;imp=зови|зовите	позвать	-	0	pres=позову|позовёшь|позовёт|позовём|позовёте|позовут;imp=позови|позовите	appeler	appelle	j'ai appelé	детей	les enfants	-	-
+шутить	шут	2	1sg=шучу	пошутить	пошут	2	1sg=пошучу	plaisanter	plaisante	j'ai plaisanté	над другом	de mon ami	-	-
+шептать	-	0	pres=шепчу|шепчешь|шепчет|шепчем|шепчете|шепчут;imp=шепчи|шепчите	-	-	0	-	chuchoter	chuchote	j'ai chuchoté	на ухо	à l'oreille	-	-
+шевелить	шевел	2	1sg=шевелю	-	-	0	-	remuer / bouger (un membre)	remue	j'ai remué	пальцем	le doigt	-	-
+`;
+
+// ==================== MOTEUR DE CONJUGAISON ====================
+const VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ";
+const isVowel = (c) => c && VOWELS.includes(c);
+const END1 = ["у","ешь","ет","ем","ете","ут"];
+const END2 = ["ю","ишь","ит","им","ите","ят"];
+const PERSONS = ["я", "ты", "он / она", "мы", "вы", "они"];
+const PAST_LABELS = ["masculin", "féminin", "neutre", "pluriel"];
+
+function parseOvr(s) {
+  const o = {};
+  if (!s || s === "-") return o;
+  for (const part of s.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    o[part.slice(0, i).trim()] = part.slice(i + 1).split("|");
+  }
+  return o;
+}
+function refl(inf) { return inf.endsWith("ся") || inf.endsWith("сь"); }
+function addRefl(form, inf) {
+  if (!refl(inf)) return form;
+  return form + (isVowel(form[form.length - 1]) ? "сь" : "ся");
+}
+function present(inf, stem, cls, ovrS) {
+  const o = parseOvr(ovrS);
+  if (o.pres) {
+    const p = o.pres;
+    if (p.length >= 6) return p.slice(0, 6);
+    return ["—", p[0], p[1], p[2], p[3], p[4]];
+  }
+  if (cls === 0 || !stem || stem === "-") return null;
+  const ends = (cls === 2 ? END2.slice() : END1.slice());
+  if (cls === 1 && isVowel(stem[stem.length - 1])) ends[5] = "ют";
+  const forms = ends.map((e) => stem + e);
+  if (isVowel(stem[stem.length - 1])) forms[0] = stem + "ю";
+  else if (cls === 2) {
+    if ("жшчщ".includes(stem[stem.length - 1])) { forms[0] = stem + "у"; forms[5] = stem + "ат"; }
+    else forms[0] = stem + "ю";
+  }
+  if (o["1sg"]) forms[0] = o["1sg"][0].replace(/(сь|ся)$/, "");
+  return forms.map((f) => addRefl(f, inf));
+}
+function past(inf, ovrS) {
+  const o = parseOvr(ovrS);
+  if (o.past) return o.past.slice(0, 4);
+  let base = inf;
+  if (base.endsWith("ться")) base = base.slice(0, -4);
+  else if (base.endsWith("ся")) base = base.slice(0, -2);
+  else if (base.endsWith("чь")) return [base.slice(0,-2), base.slice(0,-2)+"ла", base.slice(0,-2)+"ло", base.slice(0,-2)+"ли"];
+  else if (base.endsWith("ти")) base = base.slice(0, -2);
+  else if (base.endsWith("сть")) base = base.slice(0, -3);
+  else if (base.endsWith("ть")) base = base.slice(0, -2);
+  return [base+"л", base+"ла", base+"ло", base+"ли"].map((f) => addRefl(f, inf));
+}
+function imperative(inf, stem, cls, ovrS) {
+  const o = parseOvr(ovrS);
+  if (o.imp) return o.imp.slice(0, 2);
+  if (cls === 0 || !stem || stem === "-") return null;
+  const s = refl(inf) && stem.endsWith("ся") ? stem.slice(0, -2) : stem;
+  const base = isVowel(s[s.length - 1]) ? s + "й" : s + "и";
+  return [addRefl(base, inf), addRefl(base + "те", inf)];
+}
+// ==================== PARTICIPES ====================
+const PRP_LIST = {
+  "читать": "читаемый", "видеть": "видимый", "любить": "любимый", "слышать": "слышимый",
+  "хранить": "хранимый", "уважать": "уважаемый", "покупать": "покупаемый", "продавать": "продаваемый",
+  "защищать": "защищаемый", "приглашать": "приглашаемый", "выполнять": "выполняемый", "наблюдать": "наблюдаемый",
+  "носить": "носимый", "гнать": "гонимый", "изучать": "изучаемый", "обсуждать": "обсуждаемый",
+  "описывать": "описываемый", "сравнивать": "сравниваемый", "проверять": "проверяемый", "исправлять": "исправляемый",
+  "готовить": "готовимый", "решать": "решаемый", "понимать": "понимаемый", "объяснять": "объясняемый",
+  "переводить": "переводимый", "повторять": "повторяемый", "спрашивать": "спрашиваемый", "отмечать": "отмечаемый",
+  "принимать": "принимаемый", "называть": "называемый", "считать": "считаемый", "соединять": "соединяемый",
+  "разрешать": "разрешаемый", "запрещать": "запрещаемый", "выражать": "выражаемый", "сообщать": "сообщаемый",
+  "поддерживать": "поддерживаемый", "вести": "ведомый", "выбирать": "выбираемый", "встречать": "встречаемый",
+  "желать": "желаемый", "требовать": "требуемый", "посещать": "посещаемый", "достигать": "достигаемый",
+  "добавлять": "добавляемый", "предлагать": "предлагаемый", "отправлять": "отправляемый", "получать": "получаемый",
+  "занимать": "занимаемый", "зарабатывать": "зарабатываемый", "перечислять": "перечисляемый", "спасать": "спасаемый",
+  "замечать": "замечаемый", "мыть": "мыемый",
+};
+// participes passés passifs irréguliers ou à accent irrégulier (ённый)
+const PPP_OVR = {
+  "взять": "взятый", "начать": "начатый", "нажать": "нажатый", "пожать": "пожатый",
+  "увидеть": "увиденный", "обидеть": "обиженный", "надеть": "надетый", "одеть": "одетый",
+  "выпить": "выпитый", "полить": "политый", "разбить": "разбитый", "убить": "убитый",
+  "сшить": "сшитый", "спеть": "спетый", "съесть": "съеденный", "вытереть": "вытертый",
+  "обмануть": "обманутый", "тронуть": "тронутый", "повернуть": "повернутый",
+  "найти": "найденный", "привести": "приведённый", "перевести": "переведённый", "провести": "проведённый",
+  "принести": "принесённый", "спасти": "спасённый", "навестить": "навещённый",
+  "решить": "решённый", "включить": "включённый", "выключить": "выключённый", "пригласить": "приглашённый",
+  "победить": "побеждённый", "предупредить": "предупреждённый", "сообщить": "сообщённый", "извинить": "извинённый",
+  "разрешить": "разрешённый", "запретить": "запрещённый", "удивить": "удивлённый", "объяснить": "объяснённый",
+  "простить": "прощённый", "сохранить": "сохранённый", "вообразить": "воображённый", "различить": "различённый",
+  "обсудить": "обсуждённый", "разбудить": "разбуждённый",
+};
+// perfectifs sans participe passé passif (intransitifs ou formes non idiomatiques)
+const PPP_SKIP = new Set([
+  "стать", "перестать", "опоздать", "поехать", "приехать", "уехать", "переехать",
+  "пообедать", "позавтракать", "поужинать", "погулять", "поспать", "заплакать",
+  "позвонить", "перезвонить", "поговорить", "погостить", "загрустить", "пошутить",
+  "поспешить", "замолчать", "выиграть", "проиграть", "отстать", "выстрелить",
+  "потрогать", "поздороваться", "напомнить", "сходить", "съездить",
+]);
+const PRA_SKIP = new Set(["быть"]);
+function stripReflForm(f) { return f.endsWith("ся") || f.endsWith("сь") ? f.slice(0, -2) : f; }
+function participePra(v, res) {
+  if (v.aspect !== "imperfectif" || !res.present || PRA_SKIP.has(v.inf)) return null;
+  const f5 = stripReflForm(res.present[5]);
+  if (!f5 || !f5.endsWith("т")) return null;
+  return addRefl(f5.slice(0, -1) + "щий", v.inf);
+}
+function participePpa(v, res) {
+  const p0 = res.past && res.past[0];
+  if (!p0) return null;
+  const m = stripReflForm(p0);
+  if (/ш[её]л$/.test(m)) return addRefl(m.slice(0, -2) + "едший", v.inf);
+  if (m.endsWith("л")) return addRefl(m.slice(0, -1) + "вший", v.inf);
+  return addRefl(m + "ший", v.inf);
+}
+function participePrp(v) {
+  return (v.aspect === "imperfectif" && PRP_LIST[v.inf]) || null;
+}
+function participePpp(v, res) {
+  if (refl(v.inf)) return null;
+  if (PPP_OVR[v.inf]) return PPP_OVR[v.inf];
+  if (v.aspect !== "perfectif" || PPP_SKIP.has(v.inf)) return null;
+  const inf = v.inf;
+  if (inf.endsWith("нять")) return inf.slice(0, -4) + "нятый";
+  if (inf.endsWith("ыть")) return inf.slice(0, -2) + "тый";
+  if (inf.endsWith("ать") || inf.endsWith("ять")) return inf.slice(0, -2) + "нный";
+  if (inf.endsWith("ить")) {
+    const f0 = res.future && res.future[0];
+    if (!f0 || f0 === "—" || f0 === stripReflForm(f0) + "ся") return null;
+    const m = stripReflForm(f0);
+    const stem = (m.endsWith("у") || m.endsWith("ю")) ? m.slice(0, -1) : m;
+    return stem ? stem + "енный" : null;
+  }
+  return null;
+}
+function conjugate(v) {
+  const pres = present(v.inf, v.stem, v.cls, v.ovr);
+  const pst = past(v.inf, v.ovr);
+  const imp = imperative(v.inf, v.stem, v.cls, v.ovr);
+  const res = { inf: v.inf, past: pst, imperative: imp, subjunctive: pst.map((p) => p + " бы") };
+  if (v.aspect === "perfectif") {
+    res.future = pres;
+    res.present = null;
+  } else {
+    res.present = pres;
+    res.future = ["буду","будешь","будет","будем","будете","будут"].map((b) => b + " " + v.inf);
+  }
+  res.participles = { pra: participePra(v, res), ppa: participePpa(v, res), prp: participePrp(v), ppp: participePpp(v, res) };
+  return res;
+}
+const norm = (s) => (s || "").toLowerCase().trim().replace(/ё/g, "е").replace(/\s+/g, " ");
+
+// ==================== CONSTRUCTION DES VERBES (328 lignes, 623 formes) ====================
+const PAIRS = RAW.split("\n").filter(Boolean).map((l) => l.split("\t"));
+const VERBS = [];
+PAIRS.forEach((r, i) => {
+  const common = { gloss: r[8], fr1: r[9], frPast: r[10], complRu: r[11], complFr: r[12], exRu: r[13], exFr: r[14], pairIdx: i };
+  VERBS.push({ id: r[0] + "/I", inf: r[0], stem: r[1], cls: +r[2], ovr: r[3], aspect: "imperfectif", ...common });
+  if (r[4] && r[4] !== "-") VERBS.push({ id: r[4] + "/P", inf: r[4], stem: r[5], cls: +r[6], ovr: r[7], aspect: "perfectif", ...common });
+});
+VERBS.forEach((v) => { v.conj = conjugate(v); });
+// ==================== THÈMES & FRÉQUENCE ====================
+const THEMES = [
+  "Se déplacer : aller, venir, voyager",
+  "Parler & communiquer : dire, téléphoner",
+  "Penser & apprendre : savoir, étudier",
+  "Sentiments & relations : aimer, remercier",
+  "Maison & quotidien : laver, se lever",
+  "Manger & boire : déjeuner, préparer",
+  "Travail & loisirs : jouer, construire",
+  "Achats & argent : acheter, payer",
+  "Corps & santé : voir, dormir",
+  "Actions courantes : faire, pouvoir",
+];
+const FREQ_LABELS = { 1: "B1 (essentiel)", 2: "B2 (courant)", 3: "C1 (avancé)", 4: "C2 (spécialisé)" };
+const FREQ_SHORT = { 1: "B1", 2: "B2", 3: "C1", 4: "C2" };
+const PAIR_THEME = [2,1,1,8,8,9,6,9,2,2,2,8,8,3,9,9,9,0,0,0,0,0,0,0,0,0,8,7,7,5,5,8,8,8,8,8,4,4,9,9,3,2,2,2,2,1,1,2,2,7,7,7,7,1,9,9,9,5,4,4,4,5,5,5,5,0,6,6,6,6,6,6,1,1,1,1,9,2,7,0,9,3,1,0,0,0,0,0,0,0,0,0,9,9,1,9,9,3,3,3,3,3,3,3,3,3,2,2,2,9,9,9,9,8,8,9,9,9,9,9,0,0,0,9,0,1,1,1,1,1,6,6,8,4,4,4,4,4,4,4,6,6,9,9,9,9,9,9,9,0,0,9,9,9,9,0,0,2,2,7,7,7,9,9,9,9,9,9,2,2,6,2,9,9,0,0,9,9,9,9,3,3,3,2,3,9,9,1,1,1,1,1,1,9,1,1,1,1,2,2,2,2,2,2,9,9,9,9,4,4,4,6,3,3,3,3,3,3,3,1,3,3,1,8,0,7,0,0,4,3,3,9,9,7,5,5,5,4,4,4,4,4,4,4,4,5,5,5,5,4,9,9,6,6,3,6,9,4,3,8,4,0,9,9,9,0,0,9,8,9,7,1,1,9,9,9,1,9,9,5,0,5,1,8,9,3,0,3,2,0,7,9,0,0,0,0,1,9,9,0,9,3,8,3,3,9,9,3,9,4,3,9,8,4,8,3,3,9,2,8,3,2,9,7,1,3,1,9];
+const PAIR_FREQ = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,1,2,2,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,2,2,2,2,2,2,2,1,2,2,2,2,2,1,1,1,3,2,2,2,2,2,1,2,1,2,1,3,2,1,2,2,1,1,2,2,3,3,3,2,1,1,1,2,2,1,1,1,2,3,3,3,2,2,2,2,3,3,2,2,3,3,2,2,2,2,1,2,1,1,1,2,2,1,1,1,2,1,2,1,3,1,2,3,3,3,1,3,2,2,1,1,1,3,3,3,1,1,3,1,2,1,2,2,1,2,2,2,3,3,3,3,1,3,3,3,3,3,3,1,1,1,3,3,2,2,3,3,2,3,3,1,1,1,4,3,3,4,2,1,1,4,4,3,3,3,3,2,3,2,2,3,3,1,1,1,3,3,1,3,3,1,1,3,3,1,2,4,3,4,3,2,3,4,1,3,3,3,3,3,3,3,2,3,1,3,3,2,2,3,2,4,3,3,3,3,2,1,2,2,1,2,2,2,2,2,2,1,1,1,3,3,1,2,2,2,2,1,2,1,1,1,2,1,2,2,1,1,2,2,1,2,2,1,1,2,2,1,2,2,1,2,1,2,1,1,1,1,2,2,2,2,3,2,1,1,2,2,2,2,2,2,2,1,1,1,1,2,2];
+const SOUTENU = new Set(["владеть","обладать","предполагать","воображать","перечислять","сохранять","устанавливать","соединять","достигать","выполнять","справляться","осматривать","поселяться","поступать","сдавать","выражать","сообщать","описывать","различать","сравнивать","участвовать","запрещать","разрешать","поддерживать","интересоваться","заниматься"]);
+VERBS.forEach((v) => { v.themeIdx = PAIR_THEME[v.pairIdx]; v.freq = PAIR_FREQ[v.pairIdx]; v.soutenu = SOUTENU.has(v.inf); });
+function userThemes(themeState) {
+  return THEMES.map((t, i) => {
+    const o = themeState.overrides[i];
+    const set = new Set(VERBS.filter((v) => v.themeIdx === i).map((v) => v.id));
+    if (o) { o.added.forEach((id) => set.add(id)); o.removed.forEach((id) => set.delete(id)); }
+    return { idx: i, name: (o && o.name) || t, verbs: set, deleted: themeState.deleted.includes(i) };
+  });
+}
+
+
+function partnerOf(v) {
+  const others = VERBS.filter((x) => x.pairIdx === v.pairIdx && x.id !== v.id);
+  return others.length ? others[0] : null;
+}
+function exampleImp(v0) {
+  const v = VERBS.find((x) => x.pairIdx === v0.pairIdx && x.aspect === "imperfectif");
+  if (v.exRu && v.exRu !== "-") return { ru: v.exRu, fr: v.exFr };
+  const f = v.conj.present ? v.conj.present[0] : v.inf;
+  return { ru: "Я " + f + " " + v.complRu + " каждый день.", fr: "Je " + v.fr1 + " " + v.complFr + " tous les jours." };
+}
+function examplePerf(v0) {
+  const v = VERBS.find((x) => x.pairIdx === v0.pairIdx && x.aspect === "perfectif");
+  if (!v) return null;
+  if (v.exRu && v.exRu !== "-") return null;
+  return { ru: "Вчера я " + v.conj.past[0] + " " + v.complRu + ".", fr: "Hier, " + v.frPast + " " + v.complFr + "." };
+}
+
+// ==================== STATISTIQUES (localStorage) ====================
+const LS_KEY = "rvt500-stats";
+function loadStats() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { answered: 0, correct: 0, perVerb: {}, daily: {}, byTense: {} };
+}
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+
+const LS_SEL = "rvt500-sel";
+const LS_EX = "rvt500-ex";
+const LS_CATS = "rvt500-cats";
+const LS_THEMES = "rvt500-themes";
+const DEF_SEL = { themes: [0,1,2,3,4,5,6,7,8,9], freqs: [1,2,3,4], custom: [], useCustom: false, cats: [] };
+const DEF_EX = { present: true, futur: true, passe: true, imperatif: true, partPra: true, partPpa: true, partPrp: true, partPpp: true, tradRUFR: true, tradFRRU: true };
+function loadSel() {
+  try {
+    const raw = localStorage.getItem(LS_SEL);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      // migration : l ancienne échelle de fréquence n avait que 3 niveaux -> activer C2
+      if (Array.isArray(saved.freqs) && saved.freqs.length && !saved.freqs.includes(4)) saved.freqs = [1, 2, 3, 4];
+      return { ...DEF_SEL, ...saved };
+    }
+  } catch (e) {}
+  return { ...DEF_SEL };
+}
+function loadEx() {
+  try {
+    const raw = localStorage.getItem(LS_EX);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      ["partPra", "partPpa", "partPrp", "partPpp"].forEach((k) => { if (saved[k] === undefined) saved[k] = true; });
+      return { ...DEF_EX, ...saved };
+    }
+  } catch (e) {}
+  return { ...DEF_EX };
+}
+function loadCats() {
+  try {
+    const raw = localStorage.getItem(LS_CATS);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr.filter((c) => c && c.id && c.name && Array.isArray(c.verbs));
+    }
+  } catch (e) {}
+  return [];
+}
+const newCatId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function loadThemeState() {
+  try {
+    const raw = localStorage.getItem(LS_THEMES);
+    if (raw) { const o = JSON.parse(raw); return { overrides: o.overrides || {}, deleted: o.deleted || [] }; }
+  } catch (e) {}
+  return { overrides: {}, deleted: [] };
+}
+
+// ==================== COMPOSANTS UI ====================
+const ASPECT_COLORS = { imperfectif: "bg-sky-100 text-sky-700 ring-1 ring-sky-300", perfectif: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" };
+const FREQ_BADGE = {
+  1: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300",
+  2: "bg-sky-100 text-sky-700 ring-1 ring-sky-300",
+  3: "bg-amber-100 text-amber-700 ring-1 ring-amber-300",
+  4: "bg-rose-100 text-rose-700 ring-1 ring-rose-300",
+};
+const FREQ_DESC = { 1: "essentiel", 2: "courant", 3: "avancé", 4: "spécialisé" };
+function rateOf(stats, id) {
+  const pv = stats && stats.perVerb ? stats.perVerb[id] : null;
+  if (!pv || !pv.answered) return null;
+  return { pct: Math.round((pv.correct / pv.answered) * 100), answered: pv.answered, correct: pv.correct };
+}
+function RateBadge({ r }) {
+  if (!r) return <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Nouveau</span>;
+  return (
+    <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${r.pct >= 70 ? "bg-emerald-100 text-emerald-700" : r.pct >= 40 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
+      {r.pct} % · {r.answered} rép.
+    </span>
+  );
+}
+function FreqBadge({ v, className }) {
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${FREQ_BADGE[v.freq]} ${className || ""}`} title={"Fréquence : " + FREQ_SHORT[v.freq] + " — verbe " + FREQ_DESC[v.freq]}>
+      <span>{FREQ_SHORT[v.freq]}</span>
+      <span className="opacity-60 font-medium">{FREQ_DESC[v.freq]}</span>
+    </span>
+  );
+}
+
+function TenseTable({ title, labels, forms }) {
+  if (!forms) return null;
+  return (
+    <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4">
+      <h4 className="font-semibold text-[#58576f] text-xs uppercase tracking-widest mb-2">{title}</h4>
+      <table className="w-full text-sm">
+        <tbody>
+          {forms.map((f, i) => (
+            <tr key={i}>
+              <td className="py-1 pr-4 text-slate-500 w-40">{labels[i]}</td>
+              <td className="py-1 font-medium text-slate-800">{f}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeState, stats }) {
+  const p = partnerOf(verb);
+  const c = verb.conj;
+  const exI = exampleImp(verb);
+  const exP = examplePerf(verb);
+  const partEntries = c.participles
+    ? [["Participe présent actif", c.participles.pra], ["Participe passé actif", c.participles.ppa], ["Participe présent passif", c.participles.prp], ["Participe passé passif", c.participles.ppp]].filter((x) => x[1])
+    : [];
+  const inSel = sel.custom.includes(verb.id);
+  const toggleSel = () => setSel((s) => ({ ...s, custom: s.custom.includes(verb.id) ? s.custom.filter((x) => x !== verb.id) : [...s.custom, verb.id] }));
+  const inCat = (c) => c.verbs.includes(verb.id);
+  const toggleCat = (c) => setCats((cs) => cs.map((x) => x.id === c.id ? { ...x, verbs: inCat(x) ? x.verbs.filter((v) => v !== verb.id) : [...x.verbs, verb.id] } : x));
+  const addNewCat = () => {
+    const name = (window.prompt("Nom de la nouvelle sélection :", "") || "").trim();
+    if (!name) return;
+    const id = newCatId();
+    setCats((cs) => [...cs, { id, name, verbs: [verb.id] }]);
+  };
+  return (
+    <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
+      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 space-y-4 my-8" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-3">
+              <h2 className="text-3xl font-bold rvt-word text-[#1e1b3a]">{verb.inf}</h2>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ASPECT_COLORS[verb.aspect]}`}>{verb.aspect}</span>
+              <RateBadge r={rateOf(stats, verb.id)} />
+            </div>
+            <p className="text-slate-600">{verb.gloss}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1e1b3a]/5 text-[#58576f] ring-1 ring-[#d4d1e8]">
+                {(themeState.overrides[verb.themeIdx] && themeState.overrides[verb.themeIdx].name) || THEMES[verb.themeIdx]}
+              </span>
+              <FreqBadge v={verb} />
+            </div>
+            {p && <p className="text-sm text-slate-500 mt-1">Paire d aspect : <b>{p.inf}</b> ({p.aspect})</p>}
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-800 text-2xl leading-none">×</button>
+        </div>
+
+        <div className="space-y-2">
+          <div className="bg-[#f3f1fb] border-l-[3px] border-[#6d28d9] rounded-xl p-4">
+            <p className="font-medium text-slate-800">{exI.ru}</p>
+            <p className="text-slate-500 text-sm">{exI.fr}</p>
+          </div>
+          {exP && (
+            <div className="bg-[#ecf7ee] border-l-[3px] border-[#16a34a] rounded-xl p-4">
+              <p className="font-medium text-slate-800">{exP.ru}</p>
+              <p className="text-slate-500 text-sm">{exP.fr}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-3">
+          {c.present && <TenseTable title="Présent" labels={PERSONS} forms={c.present} />}
+          <TenseTable title={verb.aspect === "perfectif" ? "Futur (simple)" : "Futur (буду + inf.)"} labels={PERSONS} forms={c.future} />
+          <TenseTable title="Passé" labels={PAST_LABELS} forms={c.past} />
+          {c.imperative && <TenseTable title="Impératif" labels={["tu", "vous"]} forms={c.imperative} />}
+          <TenseTable title="Subjonctif (+ бы)" labels={PAST_LABELS} forms={c.subjunctive} />
+        </div>
+
+        {partEntries.length > 0 && (
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-4">
+            <h4 className="font-semibold text-[#58576f] text-xs uppercase tracking-widest mb-2 flex items-center gap-2">
+              <span className="w-1.5 h-4 bg-[#6d28d9]" />
+              Participes
+            </h4>
+            <table className="w-full text-sm">
+              <tbody>
+                {partEntries.map(([label, form]) => (
+                  <tr key={label}>
+                    <td className="py-1 pr-4 text-slate-500">{label}</td>
+                    <td className="py-1 font-medium text-slate-800 text-right">{form}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-[11px] text-slate-400 mt-1.5">Formes complètes au masculin singulier · les participes s entraînent dans l onglet Entraînement.</p>
+          </div>
+        )}
+
+        <button
+          onClick={() => { onDrill(verb); onClose(); }}
+          className="w-full bg-[#6d28d9] text-[#ffffff] rounded-full py-2.5 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all"
+        >
+          S entraîner sur ce verbe
+        </button>
+        <button
+          onClick={toggleSel}
+          className={`w-full rounded-xl py-2.5 font-semibold border ${inSel ? "bg-amber-100 border-amber-300 text-amber-800" : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"}`}
+        >
+          {inSel ? "★ Retirer de ma sélection" : "☆ Ajouter à ma sélection"}
+        </button>
+        <div className="bg-[#f3f1fb] border-l-[3px] border-[#a78bfa] rounded-xl p-4 space-y-2">
+          <p className="text-xs font-semibold text-[#71708a] uppercase tracking-wide">Mes sélections</p>
+          <div className="flex flex-wrap gap-2 items-center">
+            {cats.length === 0 && <span className="text-sm text-slate-500">Aucune sélection pour le moment.</span>}
+            {cats.map((c) => (
+              <button key={c.id} onClick={() => toggleCat(c)}
+                className={`px-3 py-1.5 rounded-full text-sm font-medium transition ${inCat(c) ? "bg-[#6d28d9] text-[#ffffff]" : "bg-white text-slate-600 border border-slate-200 hover:border-[#a78bfa]"}`}>
+                {inCat(c) ? "✓ " : "+ "}{c.name} ({c.verbs.length})
+              </button>
+            ))}
+            <button onClick={addNewCat} className="px-3 py-1.5 rounded-full text-sm font-medium bg-[#6d28d9]/10 text-[#6d28d9] hover:bg-[#6d28d9]/20">
+              + Nouvelle sélection
+            </button>
+          </div>
+          <p className="text-xs text-slate-400">Créez vos propres groupes de verbes et cochez-les dans l onglet Entraînement pour les réviser seuls.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Entraînement ----------
+function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, openVerb, onClose }) {
+  const [name, setName] = useState(initialName);
+  const [verbs, setVerbs] = useState(initialVerbs.slice());
+  const [query, setQuery] = useState("");
+  const results = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    if (!q) return [];
+    return VERBS.filter((v) => !verbs.includes(v.id) && (v.inf.includes(query.trim()) || v.gloss.toLowerCase().includes(q))).slice(0, 12);
+  }, [query, verbs]);
+  const byId = (id) => VERBS.find((v) => v.id === id);
+  const remove = (id) => setVerbs((vs) => vs.filter((x) => x !== id));
+  const add = (id) => setVerbs((vs) => [...vs, id]);
+  const save = () => {
+    if (!name.trim() || !verbs.length) return;
+    onSave(name.trim(), verbs);
+    onClose();
+  };
+  return (
+    <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
+      <div className="max-w-xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 my-8 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between">
+          <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-800 text-2xl leading-none">×</button>
+        </div>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom de la sélection"
+          className="w-full rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 font-semibold focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]" />
+        <div>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Verbes de la sélection ({verbs.length})</p>
+          <div className="rounded-2xl bg-white/80 backdrop-blur shadow-[0_1px_12px_rgba(76,63,140,0.08)] border border-[#e4e2f2] divide-y divide-[#e9e7f5] max-h-72 overflow-y-auto">
+            {verbs.map((id) => {
+              const v = byId(id);
+              if (!v) return null;
+              return (
+                <div key={id} className="px-4 py-2 flex items-center justify-between gap-2 text-sm">
+                  <button onClick={() => openVerb(v)} className="font-medium text-slate-800 hover:text-[#6d28d9]">
+                    {v.inf} <span className={`text-xs font-semibold ${v.aspect === "imperfectif" ? "text-sky-600" : "text-emerald-600"}`}>{v.aspect === "imperfectif" ? "imp." : "perf."}</span>
+                  </button>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <FreqBadge v={v} className="hidden sm:inline-flex" />
+                    <span className="text-slate-400 text-xs truncate">{v.gloss}</span>
+                    <button onClick={() => remove(id)} title="Retirer de la sélection" className="text-slate-300 hover:text-red-500 font-bold">✕</button>
+                  </span>
+                </div>
+              );
+            })}
+            {!verbs.length && <p className="px-4 py-2 text-sm text-slate-400">Aucun verbe — ajoutez-en ci-dessous.</p>}
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Ajouter des verbes</p>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher (russe ou français)..."
+            className="w-full rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]" />
+          {results.length > 0 && (
+            <div className="rounded-2xl bg-white/80 backdrop-blur shadow-[0_1px_12px_rgba(76,63,140,0.08)] border border-[#e4e2f2] divide-y divide-[#e9e7f5] mt-2">
+              {results.map((v) => (
+                <div key={v.id} className="px-4 py-2 flex items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-slate-800">{v.inf} <span className="text-slate-400 text-xs">{v.gloss}</span></span>
+                  <span className="flex items-center gap-2">
+                    <FreqBadge v={v} className="hidden sm:inline-flex" />
+                    <button onClick={() => add(v.id)} className="text-[#6d28d9] font-semibold hover:underline whitespace-nowrap">＋ Ajouter</button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3">
+          <button onClick={save} disabled={!name.trim() || !verbs.length}
+            className="flex-1 rounded-full bg-[#6d28d9] text-[#ffffff] py-2.5 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all disabled:opacity-50">Enregistrer</button>
+          <button onClick={onClose} className="rounded-xl bg-white border border-slate-300 text-slate-600 px-4 py-2.5 font-medium hover:bg-slate-50">Annuler</button>
+          {onDelete && (
+            <button onClick={onDelete} title="Supprimer ce groupe"
+              className="rounded-xl bg-white border border-red-200 text-red-600 px-4 py-2.5 font-medium hover:bg-red-50">🗑 Supprimer</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GroupModal({ title, subtitle, pairs, openVerb, onClose }) {
+  return (
+    <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
+      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 my-8" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between mb-1">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+            <p className="text-sm text-slate-500">{pairs.length} paire(s) · {subtitle}</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-800 text-2xl leading-none">×</button>
+        </div>
+        <div className="rounded-2xl bg-white/80 backdrop-blur shadow-[0_1px_12px_rgba(76,63,140,0.08)] border border-[#e4e2f2] divide-y divide-[#e9e7f5]">
+          {pairs.map((p, i) => (
+            <div key={i} className="px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <button onClick={() => openVerb(p.imp)} className="font-bold text-sky-700 hover:underline">{p.imp.inf}</button>
+              {p.perf && (
+                <>
+                  <span className="text-slate-300">/</span>
+                  <button onClick={() => openVerb(p.perf)} className="font-bold text-emerald-700 hover:underline">{p.perf.inf}</button>
+                </>
+              )}
+              <span className="text-slate-500 text-sm flex-1 min-w-40 truncate">{p.gloss}</span>
+              {p.imp && <FreqBadge v={p.imp} />}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const normFr = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+const glossVariants = (g) => (g || "").split(/[,;/]/).map((x) => normFr(x)).filter(Boolean);
+const EX_TYPES = [
+  { id: "present", label: "Présent", tense: "présent" },
+  { id: "futur", label: "Futur", tense: "futur" },
+  { id: "passe", label: "Passé", tense: "passé" },
+  { id: "imperatif", label: "Impératif", tense: "impératif" },
+  { id: "partPra", label: "Part. prés. actif", tense: "participe présent actif", part: "pra" },
+  { id: "partPpa", label: "Part. passé actif", tense: "participe passé actif", part: "ppa" },
+  { id: "partPrp", label: "Part. prés. passif", tense: "participe présent passif", part: "prp" },
+  { id: "partPpp", label: "Part. passé passif", tense: "participe passé passif", part: "ppp" },
+  { id: "tradRUFR", label: "Trad. RU → FR", tense: "traduction RU→FR" },
+  { id: "tradFRRU", label: "Trad. FR → RU", tense: "traduction FR→RU" },
+];
+
+function Chip({ on, onClick, children }) {
+  return (
+    <button onClick={onClick}
+      className={`px-3 py-1.5 rounded-full text-sm border transition-all ${on ? "bg-[#6d28d9] text-[#ffffff] border-[#6d28d9] shadow-sm" : "bg-white/60 text-[#58576f] border-[#d4d1e8] hover:border-[#6d28d9] hover:text-[#6d28d9]"}`}>
+      <span className="mr-1">{on ? "☑" : "☐"}</span>{children}
+    </button>
+  );
+}
+
+function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel, ex, setEx, cats, setCats, themeState, setThemeState }) {
+  const [q, setQ] = useState(null);
+  const [answer, setAnswer] = useState("");
+  const [fb, setFb] = useState(null);
+  const [streak, setStreak] = useState(0);
+  const [session, setSession] = useState({ a: 0, c: 0 });
+  const [showSel, setShowSel] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [editCatId, setEditCatId] = useState(null);
+  const [editThemeIdx, setEditThemeIdx] = useState(null);
+  const inputRef = useRef(null);
+
+  const uThemes = useMemo(() => userThemes(themeState), [themeState]);
+  const pairCountOfSet = (set) => new Set(VERBS.filter((v) => set.has(v.id)).map((v) => v.pairIdx)).size;
+  const freqCounts = useMemo(() => {
+    const out = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set() };
+    VERBS.forEach((v) => out[v.freq].add(v.pairIdx));
+    return { 1: out[1].size, 2: out[2].size, 3: out[3].size, 4: out[4].size };
+  }, []);
+  const pairList = useMemo(() => {
+    const m = new Map();
+    VERBS.forEach((v) => {
+      if (!m.has(v.pairIdx)) m.set(v.pairIdx, { imp: null, perf: null, gloss: v.gloss });
+      const e = m.get(v.pairIdx);
+      if (v.aspect === "imperfectif") e.imp = v; else e.perf = v;
+    });
+    return [...m.values()];
+  }, []);
+  const pairsOfThemeSet = (set) => pairList.filter((p) => (p.imp && set.has(p.imp.id)) || (p.perf && set.has(p.perf.id)));
+  const pairsOfFreq = (f) => pairList.filter((_, idx) => PAIR_FREQ[idx] === f);
+
+  const pool = useMemo(() => VERBS.filter((v) => {
+    if (sel.useCustom) return sel.custom.includes(v.id);
+    const inCat = cats.some((c) => sel.cats.includes(c.id) && c.verbs.includes(v.id));
+    const inTheme = uThemes.some((t) => !t.deleted && sel.themes.includes(t.idx) && t.verbs.has(v.id)) && sel.freqs.includes(v.freq);
+    return inTheme || inCat;
+  }), [sel, cats, uThemes]);
+
+  const pickVerb = () => {
+    let p = pool;
+    if (focusVerb) p = VERBS.filter((v) => v.pairIdx === focusVerb.pairIdx && (!sel.useCustom || sel.custom.includes(v.id)));
+    if (!p.length) return null;
+    const weights = p.map((v) => {
+      const s = stats.perVerb[v.id];
+      const rate = s && s.answered ? s.correct / s.answered : 0.5;
+      return 1 + 3 * (1 - rate);
+    });
+    let total = weights.reduce((a, b) => a + b, 0);
+    let x = Math.random() * total;
+    for (let i = 0; i < p.length; i++) { x -= weights[i]; if (x <= 0) return p[i]; }
+    return p[p.length - 1];
+  };
+
+  const availEx = (v) => EX_TYPES.filter((t) =>
+    ex[t.id] &&
+    (t.tense !== "présent" || v.conj.present) &&
+    (t.tense !== "impératif" || v.conj.imperative) &&
+    (!t.part || (v.conj.participles && v.conj.participles[t.part]))
+  );
+
+  const nextQuestion = () => {
+    for (let tries = 0; tries < 25; tries++) {
+      const v = pickVerb();
+      if (!v) { setQ(null); return; }
+      const avail = availEx(v);
+      if (!avail.length) continue;
+      const t = avail[Math.floor(Math.random() * avail.length)];
+      if (t.tense.startsWith("traduction")) {
+        setQ({
+          type: "trad", dir: t.id === "tradRUFR" ? "ru-fr" : "fr-ru", verb: v, tense: t.tense,
+          partner: partnerOf(v), exI: exampleImp(v), exP: examplePerf(v),
+        });
+      } else {
+        let labels, forms, idx;
+        if (t.part) {
+          forms = [v.conj.participles[t.part]]; labels = [t.tense]; idx = 0;
+        } else if (t.tense === "présent") { forms = v.conj.present; labels = PERSONS; idx = Math.floor(Math.random() * 6); }
+        else if (t.tense === "futur") { forms = v.conj.future; labels = PERSONS; idx = Math.floor(Math.random() * 6); }
+        else if (t.tense === "passé") { forms = v.conj.past; labels = PAST_LABELS; idx = Math.floor(Math.random() * 4); }
+        else { forms = v.conj.imperative; labels = ["tu", "vous"]; idx = Math.floor(Math.random() * 2); }
+        setQ({ type: "conj", verb: v, tense: t.tense, part: t.part || null, labels, forms, idx });
+      }
+      setAnswer("");
+      setFb(null);
+      setTimeout(() => { if (inputRef.current) inputRef.current.focus(); }, 50);
+      return;
+    }
+    setQ(null);
+  };
+
+  useEffect(() => { nextQuestion(); }, [sel, ex, focusVerb]);
+
+  const record = (v, tense, ok) => {
+    setStats((s) => {
+      const pv = { answered: (s.perVerb[v.id]?.answered || 0) + 1, correct: (s.perVerb[v.id]?.correct || 0) + (ok ? 1 : 0) };
+      const bt = { answered: (s.byTense[tense]?.answered || 0) + 1, correct: (s.byTense[tense]?.correct || 0) + (ok ? 1 : 0) };
+      const k = todayKey();
+      const d = { answered: (s.daily[k]?.answered || 0) + 1, correct: (s.daily[k]?.correct || 0) + (ok ? 1 : 0) };
+      return { answered: s.answered + 1, correct: s.correct + (ok ? 1 : 0), perVerb: { ...s.perVerb, [v.id]: pv }, daily: { ...s.daily, [k]: d }, byTense: { ...s.byTense, [tense]: bt } };
+    });
+    setSession((x) => ({ a: x.a + 1, c: x.c + (ok ? 1 : 0) }));
+  };
+
+  const submit = () => {
+    if (!q) return;
+    if (fb) { nextQuestion(); return; }
+    let ok = false;
+    if (q.type === "trad") {
+      if (q.dir === "ru-fr") {
+        ok = glossVariants(q.verb.gloss).includes(normFr(answer));
+      } else {
+        const acc = [normFr(q.verb.inf)];
+        if (q.partner) acc.push(normFr(q.partner.inf));
+        ok = acc.includes(normFr(answer));
+      }
+    } else {
+      ok = norm(answer) === norm(q.forms[q.idx]);
+    }
+    setFb({ ok });
+    setStreak(ok ? streak + 1 : 0);
+    record(q.verb, q.tense, ok);
+  };
+
+  const toggleTheme = (i) => setSel((s) => ({ ...s, themes: s.themes.includes(i) ? s.themes.filter((x) => x !== i) : [...s.themes, i].sort((a, b) => a - b) }));
+  const toggleFreq = (f) => setSel((s) => ({ ...s, freqs: s.freqs.includes(f) ? s.freqs.filter((x) => x !== f) : [...s.freqs, f].sort((a, b) => a - b) }));
+  const toggleCatSel = (id) => setSel((s) => ({ ...s, cats: s.cats.includes(id) ? s.cats.filter((x) => x !== id) : [...s.cats, id] }));
+  const deleteTheme = (i, name) => {
+    if (!confirm("Supprimer la thématique « " + name + " » ?")) return;
+    setThemeState((ts) => ({ ...ts, deleted: [...ts.deleted, i] }));
+    setSel((s) => ({ ...s, themes: s.themes.filter((x) => x !== i) }));
+  };
+  const saveTheme = (i, name, verbIds) => {
+    const base = new Set(VERBS.filter((v) => v.themeIdx === i).map((v) => v.id));
+    const added = verbIds.filter((id) => !base.has(id));
+    const removed = [...base].filter((id) => !verbIds.includes(id));
+    setThemeState((ts) => ({ ...ts, overrides: { ...ts.overrides, [i]: { name, added, removed } } }));
+  };
+  const deleteCat = (c) => {
+    if (!confirm("Supprimer la sélection « " + c.name + " » ?")) return;
+    setCats((cs) => cs.filter((x) => x.id !== c.id));
+    setSel((s) => ({ ...s, cats: s.cats.filter((x) => x !== c.id) }));
+  };
+  const catFromSelection = () => {
+    if (!sel.custom.length) return;
+    const name = (window.prompt("Nom de la nouvelle sélection (à partir de vos " + sel.custom.length + " verbes ★) :", "") || "").trim();
+    if (!name) return;
+    const id = newCatId();
+    setCats((cs) => [...cs, { id, name, verbs: sel.custom.slice() }]);
+    setSel((s) => ({ ...s, cats: [...s.cats, id] }));
+  };
+
+  const exPair = q && q.type === "trad" ? [q.exI, q.exP].filter(Boolean) : [];
+  const qRate = q ? rateOf(stats, q.verb.id) : null;
+
+  return (
+    <div className="max-w-xl mx-auto space-y-5">
+      <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <button onClick={() => setShowSel(!showSel)} className="font-semibold text-slate-700 flex items-center gap-2">
+            <span>🎯 Verbes à réviser</span>
+            <span className="text-slate-400 text-sm">{showSel ? "▲" : "▼"}</span>
+          </button>
+          <span className="text-xs text-slate-500">
+            {focusVerb ? "cible : " + focusVerb.inf : (sel.useCustom ? sel.custom.length + " verbe(s) manuel(s)" : pool.length + " verbes sélectionnés")}
+          </span>
+        </div>
+        {!showSel && (
+          <p className="text-xs text-slate-400">
+            Exercices actifs : {EX_TYPES.filter((t) => ex[t.id]).map((t) => t.label).join(", ") || "aucun"}
+          </p>
+        )}
+        {showSel && (
+          <div className="space-y-4">
+            <div>
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Types d exercices</p>
+              <div className="flex flex-wrap gap-2">
+                {EX_TYPES.map((t) => (
+                  <Chip key={t.id} on={ex[t.id]} onClick={() => setEx({ ...ex, [t.id]: !ex[t.id] })}>{t.label}</Chip>
+                ))}
+              </div>
+            </div>
+            {!sel.useCustom && (
+              <>
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Niveau (CECR)</p>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {[1, 2, 3, 4].map((f) => (
+                      <span key={f} className="inline-flex items-center rounded-lg">
+                        <Chip on={sel.freqs.includes(f)} onClick={() => toggleFreq(f)}>{FREQ_LABELS[f]} ({freqCounts[f]})</Chip>
+                        <button onClick={() => setPreview({ title: FREQ_LABELS[f], subtitle: f === 1 ? "verbes essentiels du quotidien" : f === 2 ? "verbes courants, registre standard" : f === 3 ? "verbes avancés, registre soutenu" : "verbes très spécialisés ou littéraires", pairs: pairsOfFreq(f) })} title="Voir les verbes" className="px-1.5 text-slate-400 hover:text-[#6d28d9]">👁</button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Thématiques</p>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {uThemes.filter((t) => !t.deleted).map((t) => (
+                      <span key={t.idx} className="inline-flex items-center rounded-lg">
+                        <Chip on={sel.themes.includes(t.idx)} onClick={() => toggleTheme(t.idx)}>{t.name} ({pairCountOfSet(t.verbs)})</Chip>
+                        <button onClick={() => setPreview({ title: t.name, subtitle: "thématique", pairs: pairsOfThemeSet(t.verbs) })} title="Voir les verbes" className="px-1.5 text-slate-400 hover:text-[#6d28d9]">👁</button>
+                        <button onClick={() => setEditThemeIdx(t.idx)} title="Modifier le nom et les verbes" className="px-1.5 text-slate-400 hover:text-[#6d28d9]">✎</button>
+                        <button onClick={() => deleteTheme(t.idx, t.name)} title="Supprimer la thématique" className="px-1.5 text-slate-300 hover:text-red-500">✕</button>
+                      </span>
+                    ))}
+                    {uThemes.every((t) => t.deleted) && <span className="text-sm text-slate-400">Toutes les thématiques ont été supprimées.</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-3 mt-2">
+                    <button onClick={() => setSel({ ...sel, themes: uThemes.filter((t) => !t.deleted).map((t) => t.idx) })} className="text-xs text-[#6d28d9] font-medium hover:underline">Tout cocher</button>
+                    <button onClick={() => setSel({ ...sel, themes: [] })} className="text-xs text-slate-500 hover:underline">Tout décocher</button>
+                    {(themeState.deleted.length > 0 || Object.keys(themeState.overrides).length > 0) && (
+                      <button onClick={() => { if (confirm("Restaurer les 10 thématiques par défaut ?")) setThemeState({ overrides: {}, deleted: [] }); }} className="text-xs text-slate-500 hover:underline">↺ Restaurer les thématiques par défaut</button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Mes sélections</p>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {cats.length === 0 && <span className="text-sm text-slate-400">Aucune sélection. Créez-en une depuis l onglet Verbes (bouton ＋ Créer une sélection), depuis la fiche d un verbe, ou depuis vos ★.</span>}
+                    {cats.map((c) => (
+                      <span key={c.id} className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
+                        <Chip on={sel.cats.includes(c.id)} onClick={() => toggleCatSel(c.id)}>{c.name} ({c.verbs.length})</Chip>
+                        <button onClick={() => setEditCatId(c.id)} title="Modifier le nom et les verbes" className="px-1.5 text-slate-400 hover:text-[#6d28d9] font-medium">✎ Modifier</button>
+                        <button onClick={() => deleteCat(c)} title="Supprimer la sélection" className="px-2 text-slate-300 hover:text-red-500">✕</button>
+                      </span>
+                    ))}
+                    {sel.custom.length > 0 && (
+                      <button onClick={catFromSelection} className="px-3 py-1.5 rounded-lg text-sm font-medium bg-[#6d28d9]/10 text-[#6d28d9] hover:bg-[#6d28d9]/20">
+                        + Sélection depuis mes ★
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1.5">Les sélections cochées s ajoutent aux groupes thématiques et ignorent le filtre de niveau.</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Sélection manuelle</p>
+              <div className="flex flex-wrap gap-2 items-center">
+                <Chip on={sel.useCustom} onClick={() => setSel({ ...sel, useCustom: !sel.useCustom })}>
+                  Ma sélection ({sel.custom.length} verbe{sel.custom.length > 1 ? "s" : ""})
+                </Chip>
+                {sel.custom.length > 0 && (
+                  <button onClick={() => setSel({ ...sel, custom: [] })} className="text-xs text-red-500 hover:underline">Vider</button>
+                )}
+              </div>
+              {sel.custom.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {sel.custom.map((id) => (
+                    <button key={id} onClick={() => setSel({ ...sel, custom: sel.custom.filter((x) => x !== id) })}
+                      className="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded-full hover:bg-amber-200">
+                      {id.split("/")[0]} ✕
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-slate-400 mt-1.5">Ajoutez des verbes avec ★ depuis l onglet Verbes ou la fiche d un verbe.</p>
+            </div>
+          </div>
+        )}
+        {focusVerb && (
+          <button onClick={() => setFocusVerb(null)} className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-medium hover:bg-amber-200">
+            Cible : {focusVerb.inf} ✕
+          </button>
+        )}
+      </div>
+
+      <div className="flex justify-between text-sm text-slate-500 px-1">
+        <span>Série : <b className="text-slate-800">{streak}</b></span>
+        <span>Session : <b className="text-slate-800">{session.c}/{session.a}</b></span>
+        <span>Global : <b className="text-slate-800">{stats.correct}/{stats.answered}</b></span>
+      </div>
+
+      {!q ? (
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-8 text-center text-slate-500">
+          Aucun verbe ni exercice disponible pour cette sélection.<br />
+          <span className="text-sm">Cochez au moins un type d exercice ci-dessus et un groupe de verbes (thématique, sélection ou ma sélection ★).</span>
+        </div>
+      ) : (
+      <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-8 text-center space-y-2">
+        {q.dir !== "fr-ru" && <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ASPECT_COLORS[q.verb.aspect]}`}>{q.verb.aspect}</span>}
+        <RateBadge r={qRate} />
+        <h2 className="text-4xl md:text-5xl font-bold rvt-word tracking-tight text-[#1e1b3a]">
+          {q.type === "trad" && q.dir === "fr-ru" ? q.verb.gloss : q.verb.inf}
+        </h2>
+        <p className="text-slate-500">
+          {q.type === "conj" ? q.verb.gloss : q.dir === "fr-ru" ? "Comment dit-on ce verbe en russe ? (infinitif)" : "Que signifie ce verbe ?"}
+        </p>
+        {q.type === "conj" && (
+          q.part ? (
+            <p className="pt-3 text-slate-700">Formez le <b className="text-[#6d28d9]">{q.tense}</b></p>
+          ) : (
+            <p className="pt-3 text-slate-700">
+              {q.tense === "impératif" ? "Impératif, forme" : "Conjuguez au"}{" "}
+              <b className="text-[#6d28d9]">{q.tense === "impératif" ? (q.idx === 0 ? "tu" : "vous") : q.labels[q.idx]}</b>
+              {q.tense !== "impératif" && <span> ({q.tense})</span>}
+            </p>
+          )
+        )}
+        {q.type === "trad" && (
+          <div className="pt-3 text-left bg-[#1e1b3a]/[0.03] border border-[#dcd9ef] rounded-xl p-4 space-y-2">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Contexte</p>
+            {exPair.map((ex, i) => (
+              <p key={i} className="text-slate-700">{q.dir === "ru-fr" ? ex.ru : ex.fr}</p>
+            ))}
+            {q.dir === "fr-ru" && q.partner && (
+              <p className="text-xs text-slate-500">Les deux aspects sont acceptés : imperfectif ou perfectif.</p>
+            )}
+          </div>
+        )}
+        <button onClick={() => openVerb(q.verb)} className="text-sm text-[#6d28d9] font-medium hover:underline pt-1">
+          Voir la conjugaison de {q.verb.inf} →
+        </button>
+      </div>
+      )}
+
+      {q && (!fb ? (
+        <div className="flex gap-3">
+          <input
+            ref={inputRef}
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+            placeholder={q.type === "trad" ? (q.dir === "ru-fr" ? "Traduction en français..." : "Глагол в инфинитиве...") : "Ваш ответ..."}
+            className="flex-1 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
+          />
+          <button onClick={submit} className="rounded-full bg-[#6d28d9] text-[#ffffff] px-6 py-3 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all">Vérifier</button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className={`rounded-2xl p-5 text-center font-semibold tracking-wide shadow-[0_2px_8px_rgba(76,63,140,0.10)] ${fb.ok ? "text-[#16a34a] ring-2 ring-[#16a34a] bg-[#16a34a]/5" : "text-[#dc2626] ring-2 ring-[#dc2626] bg-[#dc2626]/5"}`}>
+            {fb.ok ? "✔ Правильно ! Молодец !" : q.type === "trad"
+              ? (q.dir === "ru-fr"
+                ? "✘ Faux — la bonne réponse est « " + q.verb.gloss + " »"
+                : "✘ Faux — la bonne réponse est « " + q.verb.inf + (q.partner ? " » ou « " + q.partner.inf : "") + " »")
+              : "✘ Faux — la bonne réponse est « " + q.forms[q.idx] + " »"}
+          </div>
+          {q.type === "trad" && (
+            <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4 space-y-2">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Exemples</p>
+              {exPair.map((ex, i) => (
+                <div key={i}>
+                  <p className="font-medium text-slate-800">{ex.ru}</p>
+                  <p className="text-slate-500 text-sm">{ex.fr}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4 text-sm text-slate-600 flex items-center justify-between">
+            <span>Verbe : <b className="text-slate-800">{q.verb.inf}</b>{q.type === "trad" && <span> — {q.verb.gloss}</span>}</span>
+            <button onClick={() => openVerb(q.verb)} className="text-[#6d28d9] font-medium hover:underline">Voir la conjugaison →</button>
+          </div>
+          <button onClick={nextQuestion} className="w-full rounded-full bg-[#1e1b3a] text-[#ffffff] py-3 font-semibold shadow-md hover:bg-[#231c13] hover:-translate-y-0.5 transition-all">Question suivante →</button>
+        </div>
+      ))}
+
+      {preview && (
+        <GroupModal title={preview.title} subtitle={preview.subtitle} pairs={preview.pairs} openVerb={openVerb} onClose={() => setPreview(null)} />
+      )}
+
+      {editCatId && cats.some((c) => c.id === editCatId) && (
+        <EditGroupModal
+          title="Modifier la sélection"
+          initialName={cats.find((c) => c.id === editCatId).name}
+          initialVerbs={cats.find((c) => c.id === editCatId).verbs}
+          openVerb={openVerb}
+          onClose={() => setEditCatId(null)}
+          onSave={(n, vs) => setCats((cs) => cs.map((c) => c.id === editCatId ? { ...c, name: n, verbs: vs } : c))}
+          onDelete={() => { deleteCat(cats.find((c) => c.id === editCatId)); setEditCatId(null); }}
+        />
+      )}
+
+      {editThemeIdx !== null && (
+        <EditGroupModal
+          title="Modifier la thématique"
+          initialName={uThemes[editThemeIdx].name}
+          initialVerbs={[...uThemes[editThemeIdx].verbs]}
+          openVerb={openVerb}
+          onClose={() => setEditThemeIdx(null)}
+          onSave={(n, vs) => saveTheme(editThemeIdx, n, vs)}
+          onDelete={() => { deleteTheme(editThemeIdx, uThemes[editThemeIdx].name); setEditThemeIdx(null); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- Liste des 500 verbes ----------
+function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editingCat, setEditingCat }) {
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("tous");
+  const [freq, setFreq] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [name, setName] = useState("");
+  const isPicked = (v) => v && picked.includes(v.id);
+  const togglePick = (v) => setPicked((p) => p.includes(v.id) ? p.filter((x) => x !== v.id) : [...p, v.id]);
+  const editing = cats.find((c) => c.id === editingCat) || null;
+  useEffect(() => {
+    if (editing) { setPicking(true); setPicked(editing.verbs.slice()); setName(editing.name); }
+  }, [editingCat]);
+  const startNewSelection = () => {
+    setEditingCat(null);
+    if (picking) { setPicked([]); setName(""); } else setPicking(true);
+  };
+  const saveSelection = () => {
+    if (!picked.length || !name.trim()) return;
+    if (editing) {
+      setCats((cs) => cs.map((c) => c.id === editing.id ? { ...c, name: name.trim(), verbs: picked.slice() } : c));
+      setEditingCat(null);
+    } else {
+      const id = newCatId();
+      setCats((cs) => [...cs, { id, name: name.trim(), verbs: picked.slice() }]);
+      setSel((s) => ({ ...s, cats: [...s.cats, id] }));
+    }
+    setPicking(false); setPicked([]); setName("");
+  };
+  const cancelPicking = () => { setPicking(false); setPicked([]); setName(""); setEditingCat(null); };
+  const PAIRS_ALL = useMemo(() => {
+    const map = new Map();
+    VERBS.forEach((v) => {
+      if (!map.has(v.pairIdx)) map.set(v.pairIdx, { imp: null, perf: null, gloss: v.gloss });
+      const e = map.get(v.pairIdx);
+      if (v.aspect === "imperfectif") e.imp = v; else e.perf = v;
+    });
+    return [...map.values()];
+  }, []);
+  const filtered = useMemo(() => {
+    const ql = query.toLowerCase().trim();
+    return PAIRS_ALL.filter((p, i) => {
+      const forms = [p.imp, p.perf].filter(Boolean);
+      if (kind === "avec paire" && forms.length < 2) return false;
+      if (kind === "sans paire" && forms.length === 2) return false;
+      if (freq && PAIR_FREQ[i] !== freq) return false;
+      if (!ql) return true;
+      return forms.some((v) => v.inf.includes(query.trim())) || p.gloss.toLowerCase().includes(ql);
+    });
+  }, [query, kind, freq, PAIRS_ALL]);
+  const rate = (v) => {
+    if (!v) return null;
+    const s = stats.perVerb[v.id];
+    return s && s.answered ? s.correct / s.answered : null;
+  };
+  const badge = (r) => r === null ? null : (
+    <span className={`text-xs font-semibold px-2 py-1 rounded-full ${r >= 0.7 ? "bg-green-100 text-green-700" : r >= 0.4 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
+      {Math.round(r * 100)} %
+    </span>
+  );
+  const toggleCustom = (v) => {
+    if (!v) return;
+    setSel((s) => ({ ...s, custom: s.custom.includes(v.id) ? s.custom.filter((x) => x !== v.id) : [...s.custom, v.id] }));
+  };
+  const inSel = (v) => v && sel.custom.includes(v.id);
+  return (
+    <div className="max-w-3xl mx-auto space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#6d28d9] hover:text-[#5b21b6]">
+          <span className="text-lg leading-none">←</span> Retour à l entraînement
+        </button>
+        <div className="flex items-center gap-2">
+          {sel.useCustom && (
+            <span className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-medium">Entraînement sur ma sélection ({sel.custom.length})</span>
+          )}
+          <button onClick={startNewSelection}
+            className={`text-sm font-semibold px-4 py-2 rounded-xl ${picking ? "bg-slate-200 text-slate-600 hover:bg-slate-300" : "bg-[#6d28d9] text-[#ffffff] hover:bg-[#5b21b6] shadow-md shadow-[#6d28d9]/25 transition-all"}`}>
+            {picking ? "✕ Quitter le mode sélection" : "＋ Créer une sélection"}
+          </button>
+        </div>
+      </div>
+      {picking && (
+        <div className="bg-[#6d28d9] text-[#ffffff] rounded-2xl shadow-xl shadow-[#6d28d9]/30 p-4 flex flex-wrap gap-3 items-center">
+          <span className="font-semibold text-sm whitespace-nowrap">
+            {editing ? "Modification de « " + editing.name + " » · " : ""}{picked.length} verbe{picked.length > 1 ? "s" : ""} coché{picked.length > 1 ? "s" : ""}
+          </span>
+          <input value={name} onChange={(e) => setName(e.target.value)}
+            placeholder="Nom de la sélection (ex. Verbes du voyage)..."
+            className="flex-1 min-w-48 rounded-lg px-3 py-2 text-slate-800 focus:outline-none" />
+          <button onClick={saveSelection} disabled={!picked.length || !name.trim()}
+            className="bg-[#fffdf4] text-[#6d28d9] font-semibold rounded-full px-4 py-2 hover:bg-[#6d28d9]/10 disabled:opacity-50">{editing ? "Enregistrer les modifications" : "Enregistrer"}</button>
+          <button onClick={cancelPicking} className="font-medium text-[#ffffff]/80 hover:text-[#ffffff] underline">Annuler</button>
+          <p className="w-full text-xs text-[#ffffff]/80">Cliquez sur les verbes ci-dessous pour les cocher (imperfectif et/ou perfectif indépendamment).</p>
+        </div>
+      )}
+      {cats.length > 0 && (
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Mes sélections ({cats.length})</p>
+          <div className="space-y-2">
+            {cats.map((c) => (
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <button onClick={() => setEditingCat(c.id)} className="font-medium text-slate-700 hover:text-[#6d28d9] hover:underline">
+                  {c.name} <span className="text-slate-400">({c.verbs.length} verbe{c.verbs.length > 1 ? "s" : ""})</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  {sel.cats.includes(c.id) ? (
+                    <span className="text-xs bg-[#6d28d9]/10 text-[#6d28d9] px-2 py-1 rounded-full font-medium">✓ dans l entraînement</span>
+                  ) : (
+                    <button onClick={() => setSel({ ...sel, cats: [...sel.cats, c.id] })} className="text-xs bg-slate-100 text-slate-500 px-2 py-1 rounded-full hover:bg-[#6d28d9]/10 hover:text-[#6d28d9]">Ajouter à l entraînement</button>
+                  )}
+                  <button onClick={() => setEditingCat(c.id)} className="text-slate-400 hover:text-[#6d28d9] font-medium">✎ Modifier</button>
+                  <button onClick={() => { if (confirm("Supprimer la sélection « " + c.name + " » ?")) { setCats((cs) => cs.filter((x) => x.id !== c.id)); setSel((s) => ({ ...s, cats: s.cats.filter((x) => x !== c.id) })); } }} className="text-slate-300 hover:text-red-500">✕</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Rechercher (russe ou français)..."
+          className="flex-1 min-w-64 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
+        />
+        <div className="flex gap-1 bg-[#1e1b3a]/5 rounded-full p-1">
+          {[["tous", "Tous"], ["avec paire", "Paires"], ["sans paire", "Sans paire"]].map(([k, label]) => (
+            <button key={k} onClick={() => setKind(k)}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${kind === k ? "bg-[#1e1b3a] text-[#ffffff] shadow-sm" : "text-[#58576f] hover:bg-[#e4e2f2]"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Fréquence :</span>
+        <button onClick={() => setFreq(0)}
+          className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${freq === 0 ? "bg-[#1e1b3a] text-[#ffffff] shadow-sm" : "bg-[#fffdf4] text-[#58576f] ring-1 ring-[#d4d1e8] hover:ring-[#6d28d9]"}`}>
+          Tous niveaux
+        </button>
+        {[1, 2, 3, 4].map((f) => (
+          <button key={f} onClick={() => setFreq(freq === f ? 0 : f)}
+            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${freq === f ? `shadow ${FREQ_BADGE[f]}` : "bg-[#fffdf4] text-[#58576f] ring-1 ring-[#d4d1e8] hover:ring-[#6d28d9]"}`}>
+            {FREQ_SHORT[f]} · {FREQ_DESC[f]}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-slate-500">{filtered.length} entrée(s) affichée(s) sur {PAIRS_ALL.length} · {VERBS.length} verbes · ★ = dans ma sélection ({sel.custom.length})</p>
+      <div className="hidden md:grid grid-cols-2 gap-3 px-6 text-xs font-semibold text-slate-400 uppercase tracking-wide">
+        <span className="text-sky-600">Imperfectif</span>
+        <span className="text-emerald-600">Perfectif</span>
+      </div>
+      <div className="rounded-2xl bg-white/80 backdrop-blur shadow-[0_1px_12px_rgba(76,63,140,0.08)] border border-[#e4e2f2] divide-y divide-[#e9e7f5] overflow-hidden">
+        {filtered.map((p, i) => {
+          const rI = rate(p.imp);
+          const rP = rate(p.perf);
+          return (
+            <div key={i} className="grid md:grid-cols-2 gap-x-3 px-4 md:px-6 py-3 hover:bg-slate-50">
+              {p.imp ? (
+                <div className="text-left flex items-center justify-between gap-2">
+                  <button onClick={() => (picking ? togglePick(p.imp) : openVerb(p.imp))}
+                    className={`text-lg font-bold ${picking ? (isPicked(p.imp) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    {picking ? (isPicked(p.imp) ? "☑ " : "☐ ") : ""}{p.imp.inf}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {badge(rI)}
+                    <button onClick={() => toggleCustom(p.imp)} title="Ajouter à ma sélection"
+                      className={`text-lg leading-none ${inSel(p.imp) ? "text-amber-500" : "text-slate-300 hover:text-amber-400"}`}>★</button>
+                  </div>
+                </div>
+              ) : <span className="text-slate-300 italic text-sm self-center">—</span>}
+              {p.perf ? (
+                <div className="text-left flex items-center justify-between gap-2 md:border-l md:border-slate-100 md:pl-3">
+                  <button onClick={() => (picking ? togglePick(p.perf) : openVerb(p.perf))}
+                    className={`text-lg font-bold ${picking ? (isPicked(p.perf) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    {picking ? (isPicked(p.perf) ? "☑ " : "☐ ") : ""}{p.perf.inf}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {badge(rP)}
+                    <button onClick={() => toggleCustom(p.perf)} title="Ajouter à ma sélection"
+                      className={`text-lg leading-none ${inSel(p.perf) ? "text-amber-500" : "text-slate-300 hover:text-amber-400"}`}>★</button>
+                  </div>
+                </div>
+              ) : <span className="text-slate-300 italic text-sm self-center">—</span>}
+              <div className="md:col-span-2 text-sm text-slate-500 -mt-1 flex items-center gap-2">
+                {p.gloss}
+                {p.imp && <FreqBadge v={p.imp} />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Statistiques ----------
+function StatsPage({ stats, setStats, openVerb }) {
+  const rows = useMemo(() => {
+    return Object.entries(stats.perVerb)
+      .map(([id, s]) => ({ id, ...s, rate: s.answered ? s.correct / s.answered : 0 }))
+      .sort((a, b) => a.rate - b.rate);
+  }, [stats]);
+  const global = stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0;
+  const days = useMemo(() => {
+    const out = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const k = d.toISOString().slice(0, 10);
+      const s = stats.daily[k] || { answered: 0, correct: 0 };
+      out.push({ jour: k.slice(5), justes: s.correct, erreurs: s.answered - s.correct });
+    }
+    return out;
+  }, [stats.daily]);
+  const tenseOrder = ["présent", "futur", "passé", "impératif", "participe présent actif", "participe passé actif", "participe présent passif", "participe passé passif", "traduction RU→FR", "traduction FR→RU", "traduction"];
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Questions répondues", value: stats.answered },
+          { label: "Bonnes réponses", value: stats.correct },
+          { label: "Taux de réussite", value: global + "%" },
+        ].map((c) => (
+          <div key={c.label} className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5 text-center">
+            <div className="text-4xl font-bold rvt-word text-[#6d28d9]">{c.value}</div>
+            <div className="text-xs text-slate-500 mt-1">{c.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {stats.answered > 0 && (
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5">
+          <h3 className="font-semibold text-slate-800 mb-3">Activité (14 derniers jours)</h3>
+          <div style={{ height: 200 }}>
+            <ResponsiveContainer>
+              <BarChart data={days}>
+                <XAxis dataKey="jour" fontSize={11} />
+                <YAxis allowDecimals={false} fontSize={11} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="justes" fill="#10b981" radius={[3,3,0,0]} />
+                <Bar dataKey="erreurs" fill="#ef4444" radius={[3,3,0,0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {stats.answered > 0 && (
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5 space-y-3">
+          <h3 className="font-semibold text-slate-800">Par temps / mode</h3>
+          {tenseOrder.filter((t) => stats.byTense[t]).map((t) => {
+            const s = stats.byTense[t];
+            const r = Math.round((s.correct / s.answered) * 100);
+            return (
+              <div key={t}>
+                <div className="flex justify-between text-sm"><span className="capitalize text-slate-700 font-medium">{t}</span><span className="text-slate-500">{s.correct}/{s.answered} · {r}%</span></div>
+                <div className="h-2 bg-slate-200 rounded-full overflow-hidden"><div className={`h-full ${r >= 70 ? "bg-green-500" : r >= 40 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: Math.max(r, 3) + "%" }} /></div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5 space-y-3">
+          <h3 className="font-semibold text-slate-800">Verbes à réviser en priorité</h3>
+          {rows.slice(0, 15).map((r) => {
+            const v = VERBS.find((x) => x.id === r.id);
+            return (
+              <div key={r.id}>
+                <div className="flex justify-between text-sm">
+                  <button onClick={() => openVerb(v)} className="font-medium text-slate-700 hover:text-[#6d28d9] hover:underline">{r.id.split("/")[0]}</button>
+                  <span className="text-slate-500">{r.correct}/{r.answered} · {Math.round(r.rate * 100)}%</span>
+                </div>
+                <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div className={`h-full ${r.rate >= 0.7 ? "bg-green-500" : r.rate >= 0.4 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: Math.max(r.rate * 100, 3) + "%" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {stats.answered === 0 && <p className="text-center text-slate-500">Répondez à quelques questions pour alimenter vos statistiques.</p>}
+
+      {stats.answered > 0 && (
+        <button
+          onClick={() => { if (confirm("Réinitialiser toutes les statistiques ?")) setStats({ answered: 0, correct: 0, perVerb: {}, daily: {}, byTense: {} }); }}
+          className="text-sm text-red-600 hover:underline"
+        >
+          Réinitialiser les statistiques
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ==================== APPLICATION ====================
+export default function App() {
+  const [tab, setTab] = useState("quiz");
+  const [stats, setStats] = useState(loadStats);
+  const [detail, setDetail] = useState(null);
+  const [focusVerb, setFocusVerb] = useState(null);
+  const [sel, setSel] = useState(loadSel);
+  const [cats, setCats] = useState(loadCats);
+  const [themeState, setThemeState] = useState(loadThemeState);
+  const [editingCat, setEditingCat] = useState(null);
+  const [ex, setEx] = useState(loadEx);
+
+  useEffect(() => {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(stats)); } catch (e) {}
+  }, [stats]);
+  useEffect(() => {
+    try { localStorage.setItem(LS_SEL, JSON.stringify(sel)); } catch (e) {}
+  }, [sel]);
+  useEffect(() => {
+    try { localStorage.setItem(LS_EX, JSON.stringify(ex)); } catch (e) {}
+  }, [ex]);
+  useEffect(() => {
+    try { localStorage.setItem(LS_CATS, JSON.stringify(cats)); } catch (e) {}
+  }, [cats]);
+  useEffect(() => {
+    try { localStorage.setItem(LS_THEMES, JSON.stringify(themeState)); } catch (e) {}
+  }, [themeState]);
+
+  const drill = (v) => {
+    setFocusVerb(v);
+    if (!ex.present && !ex.futur && !ex.passe && !ex.imperatif) setEx({ ...ex, present: true, futur: true, passe: true, imperatif: true });
+    setTab("quiz");
+  };
+
+  const tabs = [
+    { id: "quiz", label: "Entraînement", icon: "✍️" },
+    { id: "verbs", label: "Verbes", icon: "📖" },
+    { id: "stats", label: "Statistiques", icon: "📊" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-[#faf9fe] via-[#f6f5fb] to-[#f1effa] text-[#1e1b3a] antialiased rvt-root">
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;600;700&display=swap");
+.rvt-root { font-family: "Inter", system-ui, -apple-system, sans-serif; }
+.rvt-word { font-family: "Playfair Display", Georgia, serif; }`}</style>
+
+      <header>
+        <div className="max-w-3xl mx-auto px-4 pt-10 pb-7 text-center">
+          <h1 className="rvt-word text-4xl md:text-5xl font-bold tracking-tight text-[#1e1b3a]">Entraîneur de <span className="text-[#6d28d9]">verbes russes</span></h1>
+          <div className="mt-5 mx-auto w-14 h-1 rounded-full bg-[#6d28d9]" />
+        </div>
+      </header>
+
+      <nav className="sticky top-2 z-40 px-4 mb-4">
+        <div className="max-w-md mx-auto bg-[#fffdf6]/90 backdrop-blur-md rounded-full shadow-xl shadow-[#1e1b3a]/15 ring-1 ring-[#dcd9ef] flex p-1.5">
+          {tabs.map((t) => (
+            <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-all ${tab === t.id ? "bg-[#6d28d9] text-[#ffffff] shadow-md shadow-[#6d28d9]/40" : "text-[#71708a] hover:text-[#1e1b3a]"}`}>
+              <span>{t.icon}</span><span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="max-w-3xl mx-auto py-5 px-3 md:px-4 pb-10">
+        {tab === "quiz" && (
+          <Quiz
+            stats={stats} setStats={setStats}
+            openVerb={setDetail}
+            focusVerb={focusVerb} setFocusVerb={setFocusVerb}
+            sel={sel} setSel={setSel}
+            ex={ex} setEx={setEx}
+            cats={cats} setCats={setCats}
+            themeState={themeState} setThemeState={setThemeState}
+          />
+        )}
+        {tab === "verbs" && <VerbList openVerb={setDetail} stats={stats} sel={sel} setSel={setSel} onBack={() => setTab("quiz")} cats={cats} setCats={setCats} editingCat={editingCat} setEditingCat={setEditingCat} />}
+        {tab === "stats" && <StatsPage stats={stats} setStats={setStats} openVerb={setDetail} />}
+      </main>
+
+      {detail && <VerbDetail verb={detail} onClose={() => setDetail(null)} onDrill={drill} sel={sel} setSel={setSel} cats={cats} setCats={setCats} themeState={themeState} stats={stats} />}
+    </div>
+  );
+}
+
+import { createRoot } from "react-dom/client";
+createRoot(document.getElementById("root")).render(<App />);
+window.__APP_READY__ = true;
+</script>
+</body>
+</html>
