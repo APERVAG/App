@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2432">
+  <title>Entraîneur de verbes russes</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app">
+
+    <section id="screen-home" class="screen active">
+      <header class="hero">
+        <h1>🇷🇺 Entraîneur de verbes russes</h1>
+        <p class="subtitle">Conjugue les verbes russes au présent, avec tes traductions en français.</p>
+      </header>
+
+      <div class="card">
+        <h2>Choisis un exercice</h2>
+        <button class="btn primary" data-mode="qcm">Conjugaison — QCM</button>
+        <button class="btn primary" data-mode="input">Conjugaison — à saisir</button>
+        <button class="btn primary" data-mode="translation">Traduction FR → RU</button>
+        <button class="btn primary" data-mode="translation-fr">Traduction RU → FR</button>
+      </div>
+
+      <div class="card">
+        <h2>Niveau</h2>
+        <div class="level-row" id="level-row">
+          <button class="btn level active" data-level="all">Tous</button>
+          <button class="btn level" data-level="A1">A1</button>
+          <button class="btn level" data-level="A2">A2</button>
+        </div>
+      </div>
+
+      <div class="card" id="best-card">
+        <h2>Meilleurs scores</h2>
+        <ul id="best-list" class="best-list"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Verbes disponibles (50)</h2>
+        <ul id="verb-list" class="verb-list"></ul>
+      </div>
+    </section>
+
+    <section id="screen-quiz" class="screen">
+      <header class="quiz-header">
+        <button id="btn-quit" class="btn ghost" aria-label="Quitter">✕</button>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div id="progress-fill"></div></div>
+          <span id="progress-text">Question 1 / 10</span>
+        </div>
+        <div class="stats">
+          <span id="stat-score">⭐ 0</span>
+          <span id="stat-streak">🔥 0</span>
+        </div>
+      </header>
+
+      <div class="card question-card">
+        <p id="question-label" class="question-label"></p>
+        <h2 id="question-text" class="question-text"></h2>
+        <p id="question-hint" class="question-hint"></p>
+
+        <div id="options" class="options"></div>
+
+        <div id="input-block" class="input-block hidden">
+          <input id="answer-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ta réponse en russe…">
+          <button id="btn-validate" class="btn primary">Valider</button>
+        </div>
+
+        <div id="feedback" class="feedback hidden">
+          <p id="feedback-text"></p>
+          <button id="btn-next" class="btn primary">Continuer</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-results" class="screen">
+      <div class="card results-card">
+        <h1>Résultats</h1>
+        <p id="results-score" class="results-score"></p>
+        <p id="results-streak" class="results-streak"></p>
+        <p id="results-message" class="results-message"></p>
+        <p id="results-best" class="results-best"></p>
+        <button id="btn-replay" class="btn primary">Rejouer</button>
+        <button id="btn-home" class="btn ghost">Accueil</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="js/verbs.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
