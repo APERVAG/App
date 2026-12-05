@@ -2,16 +2,11 @@
    Stratégie : cache d'abord. Le premier lancement met tout en cache
    (page, icônes, React, Recharts, Babel, Tailwind, polices), ensuite
    l'application fonctionne entièrement hors ligne. */
-const VERSION = "rvt-v1";
+const VERSION = "rvt-v2";
 const CORE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-192.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -25,7 +20,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((caches.delete(k)))))
       .then(() => self.clients.claim())
   );
 });
