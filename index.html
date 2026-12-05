@@ -720,8 +720,8 @@ function TenseTable({ title, labels, forms }) {
         <tbody>
           {forms.map((f, i) => (
             <tr key={i}>
-              <td className="py-1 pr-4 text-slate-500 w-40">{labels[i]}</td>
-              <td className="py-1 font-medium text-slate-800">{f}</td>
+              <td className="py-1 pr-2 sm:pr-4 text-slate-500 w-28 sm:w-40">{labels[i]}</td>
+              <td className="py-1 font-medium text-slate-800 break-words">{f}</td>
             </tr>
           ))}
         </tbody>
@@ -750,11 +750,11 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
   };
   return (
     <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
-      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 space-y-4 my-8" onClick={(e) => e.stopPropagation()}>
+      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-4 sm:p-6 space-y-4 my-6 sm:my-8" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-3xl font-bold rvt-word text-[#1e1b3a]">{verb.inf}</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-2xl sm:text-3xl font-bold rvt-word break-words text-[#1e1b3a]">{verb.inf}</h2>
               <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ASPECT_COLORS[verb.aspect]}`}>{verb.aspect}</span>
               <RateBadge r={rateOf(stats, verb.id)} />
             </div>
@@ -772,12 +772,12 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
 
         <div className="space-y-2">
           <div className="bg-[#f3f1fb] border-l-[3px] border-[#6d28d9] rounded-xl p-4">
-            <p className="font-medium text-slate-800">{exI.ru}</p>
+            <p className="font-medium text-slate-800 break-words">{exI.ru}</p>
             <p className="text-slate-500 text-sm">{exI.fr}</p>
           </div>
           {exP && (
             <div className="bg-[#ecf7ee] border-l-[3px] border-[#16a34a] rounded-xl p-4">
-              <p className="font-medium text-slate-800">{exP.ru}</p>
+              <p className="font-medium text-slate-800 break-words">{exP.ru}</p>
               <p className="text-slate-500 text-sm">{exP.fr}</p>
             </div>
           )}
@@ -802,7 +802,7 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
                 {partEntries.map(([label, form]) => (
                   <tr key={label}>
                     <td className="py-1 pr-4 text-slate-500">{label}</td>
-                    <td className="py-1 font-medium text-slate-800 text-right">{form}</td>
+                    <td className="py-1 font-medium text-slate-800 text-right break-words">{form}</td>
                   </tr>
                 ))}
               </tbody>
@@ -864,7 +864,7 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
   };
   return (
     <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
-      <div className="max-w-xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 my-8 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="max-w-xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-4 sm:p-6 my-6 sm:my-8 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <h2 className="text-xl font-bold text-slate-900">{title}</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-800 text-2xl leading-none">×</button>
@@ -922,13 +922,12 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
         </div>
       </div>
     </div>
-  );
-}
+  );}
 
 function GroupModal({ title, subtitle, pairs, openVerb, onClose }) {
   return (
     <div className="fixed inset-0 bg-[#1e1b3a]/50 backdrop-blur-sm z-50 overflow-y-auto p-4" onClick={onClose}>
-      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-6 my-8" onClick={(e) => e.stopPropagation()}>
+      <div className="max-w-2xl mx-auto bg-[#fffdf6] rounded-2xl shadow-2xl shadow-[#1e1b3a]/25 ring-1 ring-[#dcd9ef] p-4 sm:p-6 my-6 sm:my-8" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-1">
           <div>
             <h2 className="text-xl font-bold text-slate-900">{title}</h2>
@@ -1254,15 +1253,15 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
       </div>
 
       {!q ? (
-        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-8 text-center text-slate-500">
+        <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-6 sm:p-8 text-center text-slate-500">
           Aucun verbe ni exercice disponible pour cette sélection.<br />
           <span className="text-sm">Cochez au moins un type d exercice ci-dessus et un groupe de verbes (thématique, sélection ou ma sélection ★).</span>
         </div>
       ) : (
-      <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-8 text-center space-y-2">
+      <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5 sm:p-8 text-center space-y-2">
         {q.dir !== "fr-ru" && <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ASPECT_COLORS[q.verb.aspect]}`}>{q.verb.aspect}</span>}
         <RateBadge r={qRate} />
-        <h2 className="text-4xl md:text-5xl font-bold rvt-word tracking-tight text-[#1e1b3a]">
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold rvt-word tracking-tight break-words text-[#1e1b3a]">
           {q.type === "trad" && q.dir === "fr-ru" ? q.verb.gloss : q.verb.inf}
         </h2>
         <p className="text-slate-500">
@@ -1283,7 +1282,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
           <div className="pt-3 text-left bg-[#1e1b3a]/[0.03] border border-[#dcd9ef] rounded-xl p-4 space-y-2">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Contexte</p>
             {exPair.map((ex, i) => (
-              <p key={i} className="text-slate-700">{q.dir === "ru-fr" ? ex.ru : ex.fr}</p>
+              <p key={i} className="text-slate-700 break-words">{q.dir === "ru-fr" ? ex.ru : ex.fr}</p>
             ))}
             {q.dir === "fr-ru" && q.partner && (
               <p className="text-xs text-slate-500">Les deux aspects sont acceptés : imperfectif ou perfectif.</p>
@@ -1304,13 +1303,13 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
             onChange={(e) => setAnswer(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
             placeholder={q.type === "trad" ? (q.dir === "ru-fr" ? "Traduction en français..." : "Глагол в инфинитиве...") : "Ваш ответ..."}
-            className="flex-1 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
+            className="flex-1 min-w-0 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
           />
           <button onClick={submit} className="rounded-full bg-[#6d28d9] text-[#ffffff] px-6 py-3 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all">Vérifier</button>
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={`rounded-2xl p-5 text-center font-semibold tracking-wide shadow-[0_2px_8px_rgba(76,63,140,0.10)] ${fb.ok ? "text-[#16a34a] ring-2 ring-[#16a34a] bg-[#16a34a]/5" : "text-[#dc2626] ring-2 ring-[#dc2626] bg-[#dc2626]/5"}`}>
+          <div className={`rounded-2xl p-5 text-center font-semibold tracking-wide break-words shadow-[0_2px_8px_rgba(76,63,140,0.10)] ${fb.ok ? "text-[#16a34a] ring-2 ring-[#16a34a] bg-[#16a34a]/5" : "text-[#dc2626] ring-2 ring-[#dc2626] bg-[#dc2626]/5"}`}>
             {fb.ok ? "✔ Правильно ! Молодец !" : q.type === "trad"
               ? (q.dir === "ru-fr"
                 ? "✘ Faux — la bonne réponse est « " + q.verb.gloss + " »"
@@ -1322,7 +1321,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Exemples</p>
               {exPair.map((ex, i) => (
                 <div key={i}>
-                  <p className="font-medium text-slate-800">{ex.ru}</p>
+                  <p className="font-medium text-slate-800 break-words">{ex.ru}</p>
                   <p className="text-slate-500 text-sm">{ex.fr}</p>
                 </div>
               ))}
@@ -1491,7 +1490,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Rechercher (russe ou français)..."
-          className="flex-1 min-w-64 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
+          className="flex-1 min-w-52 rounded-full border border-[#d4d1e8] bg-white/80 px-5 py-3 focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/20 focus:border-[#6d28d9]"
         />
         <div className="flex gap-1 bg-[#1e1b3a]/5 rounded-full p-1">
           {[["tous", "Tous"], ["avec paire", "Paires"], ["sans paire", "Sans paire"]].map(([k, label]) => (
@@ -1708,15 +1707,15 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#faf9fe] via-[#f6f5fb] to-[#f1effa] text-[#1e1b3a] antialiased rvt-root">
+    <div className="min-h-screen overflow-x-hidden bg-gradient-to-b from-[#faf9fe] via-[#f6f5fb] to-[#f1effa] text-[#1e1b3a] antialiased rvt-root">
       <style>{`@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;600;700&display=swap");
 .rvt-root { font-family: "Inter", system-ui, -apple-system, sans-serif; }
 .rvt-word { font-family: "Playfair Display", Georgia, serif; }`}</style>
 
       <header>
-        <div className="max-w-3xl mx-auto px-4 pt-10 pb-7 text-center">
+        <div className="max-w-3xl mx-auto px-4 pt-6 pb-5 md:pt-10 md:pb-7 text-center">
           <h1 className="rvt-word text-4xl md:text-5xl font-bold tracking-tight text-[#1e1b3a]">Entraîneur de <span className="text-[#6d28d9]">verbes russes</span></h1>
-          <div className="mt-5 mx-auto w-14 h-1 rounded-full bg-[#6d28d9]" />
+          <div className="mt-4 mx-auto w-14 h-1 rounded-full bg-[#6d28d9]" />
         </div>
       </header>
 
@@ -1724,14 +1723,14 @@ export default function App() {
         <div className="max-w-md mx-auto bg-[#fffdf6]/90 backdrop-blur-md rounded-full shadow-xl shadow-[#1e1b3a]/15 ring-1 ring-[#dcd9ef] flex p-1.5">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-all ${tab === t.id ? "bg-[#6d28d9] text-[#ffffff] shadow-md shadow-[#6d28d9]/40" : "text-[#71708a] hover:text-[#1e1b3a]"}`}>
+              className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap transition-all ${tab === t.id ? "bg-[#6d28d9] text-[#ffffff] shadow-md shadow-[#6d28d9]/40" : "text-[#71708a] hover:text-[#1e1b3a]"}`}>
               <span>{t.icon}</span><span>{t.label}</span>
             </button>
           ))}
         </div>
       </nav>
 
-      <main className="max-w-3xl mx-auto py-5 px-3 md:px-4 pb-10">
+      <main className="max-w-3xl mx-auto py-4 md:py-5 px-3 md:px-4 pb-10">
         {tab === "quiz" && (
           <Quiz
             stats={stats} setStats={setStats}
