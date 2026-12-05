@@ -1289,9 +1289,11 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
             )}
           </div>
         )}
-        <button onClick={() => openVerb(q.verb)} className="text-sm text-[#6d28d9] font-medium hover:underline pt-1">
-          Voir la conjugaison de {q.verb.inf} →
-        </button>
+        {fb && (
+          <button onClick={() => openVerb(q.verb)} className="text-sm text-[#6d28d9] font-medium hover:underline pt-1">
+            Voir la conjugaison de {q.verb.inf} →
+          </button>
+        )}
       </div>
       )}
 
