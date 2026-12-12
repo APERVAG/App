@@ -1769,7 +1769,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
               {p.imp ? (
                 <div className="text-left flex items-center justify-between gap-2">
                   <button onClick={() => (picking ? togglePick(p.imp) : openVerb(p.imp))}
-                    className={`text-lg font-bold ${picking ? (isPicked(p.imp) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    className={`flex-1 min-w-0 text-left py-1 text-lg font-bold ${picking ? (isPicked(p.imp) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
                     {picking ? (isPicked(p.imp) ? "☑ " : "☐ ") : ""}{p.imp.inf}
                   </button>
                   <div className="flex items-center gap-1">
@@ -1782,7 +1782,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
               {p.perf ? (
                 <div className="text-left flex items-center justify-between gap-2 md:border-l md:border-slate-100 md:pl-3">
                   <button onClick={() => (picking ? togglePick(p.perf) : openVerb(p.perf))}
-                    className={`text-lg font-bold ${picking ? (isPicked(p.perf) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    className={`flex-1 min-w-0 text-left py-1 text-lg font-bold ${picking ? (isPicked(p.perf) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
                     {picking ? (isPicked(p.perf) ? "☑ " : "☐ ") : ""}{p.perf.inf}
                   </button>
                   <div className="flex items-center gap-1">
@@ -1957,7 +1957,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-gradient-to-b from-[#faf9fe] via-[#f6f5fb] to-[#f1effa] text-[#1e1b3a] antialiased rvt-root">
+    <div className="min-h-screen overflow-x-clip bg-gradient-to-b from-[#faf9fe] via-[#f6f5fb] to-[#f1effa] text-[#1e1b3a] antialiased rvt-root">
       <style>{`@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;600;700&display=swap");
 .rvt-root { font-family: "Inter", system-ui, -apple-system, sans-serif; }
 .rvt-word { font-family: "Playfair Display", Georgia, serif; }`}</style>
@@ -1969,8 +1969,8 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="sticky top-2 z-40 px-4 mb-4">
-        <div className="max-w-md mx-auto bg-[#fffdf6]/90 backdrop-blur-md rounded-full shadow-xl shadow-[#1e1b3a]/15 ring-1 ring-[#dcd9ef] flex p-1.5">
+      <nav className="sticky top-2 z-40 px-4 mb-4 pointer-events-none">
+        <div className="max-w-md mx-auto bg-[#fffdf6]/90 backdrop-blur-md rounded-full shadow-xl shadow-[#1e1b3a]/15 ring-1 ring-[#dcd9ef] flex p-1.5 pointer-events-auto">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
               className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap transition-all ${tab === t.id ? "bg-[#6d28d9] text-[#ffffff] shadow-md shadow-[#6d28d9]/40" : "text-[#71708a] hover:text-[#1e1b3a]"}`}>
