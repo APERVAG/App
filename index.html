@@ -1179,7 +1179,7 @@ function Chip({ on, onClick, children }) {
   );
 }
 
-function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel, ex, setEx, cats, setCats, themeState, setThemeState }) {
+function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel, ex, setEx, cats, setCats, themeState, setThemeState, drillIds, setDrillIds }) {
   const [q, setQ] = useState(null);
   const [answer, setAnswer] = useState("");
   const [fb, setFb] = useState(null);
@@ -1212,11 +1212,12 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
   const pairsOfFreq = (f) => pairList.filter((_, idx) => PAIR_FREQ[idx] === f);
 
   const pool = useMemo(() => VERBS.filter((v) => {
+    if (drillIds && drillIds.length) return drillIds.includes(v.id);
     if (sel.useCustom) return sel.custom.includes(v.id);
     const inCat = cats.some((c) => sel.cats.includes(c.id) && c.verbs.includes(v.id));
     const inTheme = uThemes.some((t) => !t.deleted && sel.themes.includes(t.idx) && t.verbs.has(v.id)) && sel.freqs.includes(v.freq);
     return inTheme || inCat;
-  }), [sel, cats, uThemes]);
+  }), [sel, cats, uThemes, drillIds]);
 
   const pickVerb = () => {
     let p = pool;
@@ -1448,6 +1449,11 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
         {focusVerb && (
           <button onClick={() => setFocusVerb(null)} className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-medium hover:bg-amber-200">
             Cible : {focusVerb.inf} ✕
+          </button>
+        )}
+        {drillIds && drillIds.length > 0 && (
+          <button onClick={() => setDrillIds(null)} className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-medium hover:bg-amber-200">
+            🎯 Révision ciblée : {drillIds.length} verbe{drillIds.length > 1 ? "s" : ""} prioritaire{drillIds.length > 1 ? "s" : ""} ✕
           </button>
         )}
       </div>
@@ -1791,7 +1797,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
 }
 
 // ---------- Statistiques ----------
-function StatsPage({ stats, setStats, openVerb }) {
+function StatsPage({ stats, setStats, openVerb, onDrill }) {
   const rows = useMemo(() => {
     return Object.entries(stats.perVerb)
       .map(([id, s]) => ({ id, ...s, rate: s.answered ? s.correct / s.answered : 0 }))
@@ -1861,7 +1867,15 @@ function StatsPage({ stats, setStats, openVerb }) {
 
       {rows.length > 0 && (
         <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-5 space-y-3">
-          <h3 className="font-semibold text-slate-800">Verbes à réviser en priorité</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-800">Verbes à réviser en priorité</h3>
+            <button
+              onClick={() => onDrill(rows.slice(0, 15).map((r) => r.id))}
+              className="px-4 py-2 rounded-full bg-[#6d28d9] text-[#ffffff] text-xs font-bold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all"
+            >
+              ✍️ S'entraîner sur ces {Math.min(15, rows.length)} verbes
+            </button>
+          </div>
           {rows.slice(0, 15).map((r) => {
             const v = VERBS.find((x) => x.id === r.id);
             return (
@@ -1904,6 +1918,7 @@ export default function App() {
   const [themeState, setThemeState] = useState(loadThemeState);
   const [editingCat, setEditingCat] = useState(null);
   const [ex, setEx] = useState(loadEx);
+  const [drillIds, setDrillIds] = useState(null);
 
   useEffect(() => {
     try { localStorage.setItem(LS_KEY, JSON.stringify(stats)); } catch (e) {}
@@ -1967,10 +1982,11 @@ export default function App() {
             ex={ex} setEx={setEx}
             cats={cats} setCats={setCats}
             themeState={themeState} setThemeState={setThemeState}
+            drillIds={drillIds} setDrillIds={setDrillIds}
           />
         )}
         {tab === "verbs" && <VerbList openVerb={setDetail} stats={stats} sel={sel} setSel={setSel} onBack={() => setTab("quiz")} cats={cats} setCats={setCats} editingCat={editingCat} setEditingCat={setEditingCat} />}
-        {tab === "stats" && <StatsPage stats={stats} setStats={setStats} openVerb={setDetail} />}
+        {tab === "stats" && <StatsPage stats={stats} setStats={setStats} openVerb={setDetail} onDrill={(ids) => { setDrillIds(ids); setTab("quiz"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       </main>
 
       {detail && <VerbDetail verb={detail} onClose={() => setDetail(null)} onDrill={drill} sel={sel} setSel={setSel} cats={cats} setCats={setCats} themeState={themeState} stats={stats} />}
