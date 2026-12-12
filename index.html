@@ -849,6 +849,25 @@ function FreqBadge({ v, className }) {
   );
 }
 
+// Surlignage de la partie qui change entre les deux aspects (préfixe / suffixe)
+function diffSeg(a, b) {
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < Math.min(a.length, b.length) - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  const segs = (str, hot) => [
+    [str.slice(0, p), false],
+    [str.slice(p, str.length - s), hot],
+    [str.slice(str.length - s), false],
+  ].filter((x) => x[0]);
+  return { aSeg: segs(a, a.length - s > p), bSeg: segs(b, b.length - s > p) };
+}
+function DiffWord({ a, b, which }) {
+  const { aSeg, bSeg } = diffSeg(a, b);
+  const segs = which === "b" ? bSeg : aSeg;
+  return <>{segs.map(([t, hot], i) => hot ? <span key={i} className="text-orange-500">{t}</span> : <span key={i}>{t}</span>)}</>;
+}
+
 function TenseTable({ title, labels, forms }) {
   if (!forms) return null;
   return (
@@ -940,7 +959,7 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
               </span>
               <FreqBadge v={verb} />
             </div>
-            {p && <p className="text-sm text-slate-500 mt-1">Paire d aspect : <b>{p.inf}</b> ({p.aspect})</p>}
+            {p && <p className="text-sm text-slate-500 mt-1">Paire d aspect : <b className="rvt-word"><DiffWord a={verb.inf} b={p.inf} which="b" /></b> ({p.aspect})</p>}
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-800 text-2xl leading-none">×</button>
         </div>
@@ -974,7 +993,7 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
               <span className="w-1.5 h-4 bg-[#a78bfa]" />
               <span className="text-sm font-semibold text-[#58576f] uppercase tracking-wide">Autre aspect</span>
               <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ASPECT_COLORS[p.aspect]}`}>{p.aspect}</span>
-              <span className="text-xl font-bold rvt-word break-words text-[#1e1b3a]">{p.inf}</span>
+              <span className="text-xl font-bold rvt-word break-words text-[#1e1b3a]"><DiffWord a={verb.inf} b={p.inf} which="b" /></span>
               <span className="text-sm text-slate-500">{p.gloss}</span>
             </div>
             <ConjTables verb={p} />
@@ -1054,8 +1073,7 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
                     {v.inf} <span className={`text-xs font-semibold ${v.aspect === "imperfectif" ? "text-sky-600" : "text-emerald-600"}`}>{v.aspect === "imperfectif" ? "imp." : "perf."}</span>
                   </button>
                   <span className="flex items-center gap-2 min-w-0">
-                    <FreqBadge v={v} className="hidden sm:inline-flex" />
-                    <span className="text-slate-400 text-xs truncate">{v.gloss}</span>
+                    <FreqBadge v={v} className="hidden sm:inline-flex" />                    <span className="text-slate-400 text-xs truncate">{v.gloss}</span>
                     <button onClick={() => remove(id)} title="Retirer de la sélection" className="text-slate-300 hover:text-red-500 font-bold">✕</button>
                   </span>
                 </div>
@@ -1073,7 +1091,8 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
               {results.map((v) => (
                 <div key={v.id} className="px-4 py-2 flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-slate-800">{v.inf} <span className="text-slate-400 text-xs">{v.gloss}</span></span>
-                  <span className="flex items-center gap-2">                    <FreqBadge v={v} className="hidden sm:inline-flex" />
+                  <span className="flex items-center gap-2">
+                    <FreqBadge v={v} className="hidden sm:inline-flex" />
                     <button onClick={() => add(v.id)} className="text-[#6d28d9] font-semibold hover:underline whitespace-nowrap">＋ Ajouter</button>
                   </span>
                 </div>
@@ -1299,6 +1318,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
   const submit = () => {
     if (!q) return;
     if (fb) { nextQuestion(); return; }
+    if (inputRef.current) inputRef.current.blur();
     let ok = false;
     let near = false;
     if (q.type === "trad") {
@@ -1351,7 +1371,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
 
   useEffect(() => {
     if (fb && fbRef.current) {
-      setTimeout(() => { if (fbRef.current) fbRef.current.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+      setTimeout(() => { if (fbRef.current) fbRef.current.scrollIntoView({ behavior: "smooth", block: "center" }); }, 300);
     }
   }, [fb]);
 
@@ -1771,7 +1791,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
         ))}
       </div>
       <p className="text-sm text-slate-500">{filtered.length} entrée(s) affichée(s) sur {PAIRS_ALL.length} · {VERBS.length} verbes · ★ = dans ma sélection ({sel.custom.length})</p>
-      <div className="hidden md:grid grid-cols-2 gap-3 px-6 text-xs font-semibold text-slate-400 uppercase tracking-wide">
+      <div className="grid grid-cols-2 gap-x-3 px-4 md:px-6 text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wide">
         <span className="text-sky-600">Imperfectif</span>
         <span className="text-emerald-600">Perfectif</span>
       </div>
@@ -1780,12 +1800,12 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
           const rI = rate(p.imp);
           const rP = rate(p.perf);
           return (
-            <div key={i} className="grid md:grid-cols-2 gap-x-3 px-4 md:px-6 py-3 hover:bg-slate-50">
+            <div key={i} className="grid grid-cols-2 gap-x-3 px-4 md:px-6 py-2.5 hover:bg-slate-50">
               {p.imp ? (
                 <div className="text-left flex items-center justify-between gap-2">
                   <button onClick={() => (picking ? togglePick(p.imp) : openVerb(p.imp))}
-                    className={`flex-1 min-w-0 text-left py-1 text-lg font-bold ${picking ? (isPicked(p.imp) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
-                    {picking ? (isPicked(p.imp) ? "☑ " : "☐ ") : ""}{p.imp.inf}
+                    className={`flex-1 min-w-0 text-left py-1 text-base sm:text-lg font-bold break-words ${picking ? (isPicked(p.imp) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    {picking ? (isPicked(p.imp) ? "☑ " : "☐ ") : ""}{p.perf ? <DiffWord a={p.imp.inf} b={p.perf.inf} which="a" /> : p.imp.inf}
                   </button>
                   <div className="flex items-center gap-1">
                     {badge(rI)}
@@ -1795,10 +1815,10 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
                 </div>
               ) : <span className="text-slate-300 italic text-sm self-center">—</span>}
               {p.perf ? (
-                <div className="text-left flex items-center justify-between gap-2 md:border-l md:border-slate-100 md:pl-3">
+                <div className="text-left flex items-center justify-between gap-2 border-l border-slate-100 pl-2 md:pl-3">
                   <button onClick={() => (picking ? togglePick(p.perf) : openVerb(p.perf))}
-                    className={`flex-1 min-w-0 text-left py-1 text-lg font-bold ${picking ? (isPicked(p.perf) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
-                    {picking ? (isPicked(p.perf) ? "☑ " : "☐ ") : ""}{p.perf.inf}
+                    className={`flex-1 min-w-0 text-left py-1 text-base sm:text-lg font-bold break-words ${picking ? (isPicked(p.perf) ? "text-[#6d28d9] bg-[#6d28d9]/10 rounded-full px-2" : "text-slate-400 hover:text-[#6d28d9]") : "text-slate-900 hover:text-[#6d28d9]"}`}>
+                    {picking ? (isPicked(p.perf) ? "☑ " : "☐ ") : ""}{p.imp ? <DiffWord a={p.imp.inf} b={p.perf.inf} which="b" /> : p.perf.inf}
                   </button>
                   <div className="flex items-center gap-1">
                     {badge(rP)}
@@ -1807,7 +1827,7 @@ function VerbList({ openVerb, stats, sel, setSel, onBack, cats, setCats, editing
                   </div>
                 </div>
               ) : <span className="text-slate-300 italic text-sm self-center">—</span>}
-              <div className="md:col-span-2 text-sm text-slate-500 -mt-1 flex items-center gap-2">
+              <div className="col-span-2 text-sm text-slate-500 -mt-1 flex flex-wrap items-center gap-2">
                 {p.gloss}
                 {p.imp && <FreqBadge v={p.imp} />}
               </div>
