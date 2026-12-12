@@ -41,6 +41,7 @@
   var rvtDeferredPrompt = null;
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return;
     rvtDeferredPrompt = e;
     var b = document.getElementById("btnInstall");
     if (b) b.style.display = "block";
