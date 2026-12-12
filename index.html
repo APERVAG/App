@@ -957,6 +957,13 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
           )}
         </div>
 
+        {memoOf(verb) && (
+          <div className="bg-[#f3f1fb] border-l-[3px] border-[#a78bfa] rounded-xl p-4">
+            <p className="text-xs font-semibold text-[#71708a] uppercase tracking-wide mb-1">💡 Pour retenir</p>
+            <p className="text-sm text-slate-600">{memoOf(verb)}</p>
+          </div>
+        )}
+
         <ConjTables verb={verb} />
         <PartBlock verb={verb} />
 
@@ -1065,14 +1072,14 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
               {results.map((v) => (
                 <div key={v.id} className="px-4 py-2 flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-slate-800">{v.inf} <span className="text-slate-400 text-xs">{v.gloss}</span></span>
-                  <span className="flex items-center gap-2">
-                    <FreqBadge v={v} className="hidden sm:inline-flex" />
+                  <span className="flex items-center gap-2">                    <FreqBadge v={v} className="hidden sm:inline-flex" />
                     <button onClick={() => add(v.id)} className="text-[#6d28d9] font-semibold hover:underline whitespace-nowrap">＋ Ajouter</button>
                   </span>
                 </div>
               ))}
             </div>
-          )}        </div>
+          )}
+        </div>
         <div className="flex gap-3">
           <button onClick={save} disabled={!name.trim() || !verbs.length}
             className="flex-1 rounded-full bg-[#6d28d9] text-[#ffffff] py-2.5 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all disabled:opacity-50">Enregistrer</button>
