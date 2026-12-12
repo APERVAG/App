@@ -594,6 +594,143 @@ const PAIR_THEME = [2,1,1,8,8,9,6,9,2,2,2,8,8,3,9,9,9,0,0,0,0,0,0,0,0,0,8,7,7,5,
 const PAIR_FREQ = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,1,2,2,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,2,2,2,2,2,2,2,1,2,2,2,2,2,1,1,1,3,2,2,2,2,2,1,2,1,2,1,3,2,1,2,2,1,1,2,2,3,3,3,2,1,1,1,2,2,1,1,1,2,3,3,3,2,2,2,2,3,3,2,2,3,3,2,2,2,2,1,2,1,1,1,2,2,1,1,1,2,1,2,1,3,1,2,3,3,3,1,3,2,2,1,1,1,3,3,3,1,1,3,1,2,1,2,2,1,2,2,2,3,3,3,3,1,3,3,3,3,3,3,1,1,1,3,3,2,2,3,3,2,3,3,1,1,1,4,3,3,4,2,1,1,4,4,3,3,3,3,2,3,2,2,3,3,1,1,1,3,3,1,3,3,1,1,3,3,1,2,4,3,4,3,2,3,4,1,3,3,3,3,3,3,3,2,3,1,3,3,2,2,3,2,4,3,3,3,3,2,1,2,2,1,2,2,2,2,2,2,1,1,1,3,3,1,2,2,2,2,1,2,1,1,1,2,1,2,2,1,1,2,2,1,2,2,1,1,2,2,1,2,2,1,2,1,2,1,1,1,1,2,2,2,2,3,2,1,1,2,2,2,2,2,2,2,1,1,1,1,2,2];
 const SOUTENU = new Set(["владеть","обладать","предполагать","воображать","перечислять","сохранять","устанавливать","соединять","достигать","выполнять","справляться","осматривать","поселяться","поступать","сдавать","выражать","сообщать","описывать","различать","сравнивать","участвовать","запрещать","разрешать","поддерживать","интересоваться","заниматься"]);
 VERBS.forEach((v) => { v.themeIdx = PAIR_THEME[v.pairIdx]; v.freq = PAIR_FREQ[v.pairIdx]; v.soutenu = SOUTENU.has(v.inf); });
+// ==================== MOYENS MNÉMOTECHNIQUES (paires essentielles B1) ====================
+const MEMO = {
+  "читать": "Racine чит- ; про-читать : про- = parcourir le livre d'un trait, jusqu'au bout.",
+  "писать": "пис- comme письмо (la lettre) : on écrit une lettre ; на-писать = la poser sur le papier.",
+  "говорить": "Le verbe de голос (golos, la voix) : dire, c'est faire sortir sa voix ; с-казать change de racine (каж-).",
+  "смотреть": "«СМОТРИ !» = « Regarde ! », le mot-réflexe des films russes ; по-смотреть = jeter un coup d'œil.",
+  "слушать": "СЛУШАТЬ (écouter) et СЛЫШАТЬ (entendre) partagent les lettres de СЛОВО (le mot) : on écoute des mots.",
+  "делать": "«Что ты делаешь ?» (qu'est-ce que tu fais ?), LA question du russe courant ; с-делать = c'est fait.",
+  "работать": "РАБОТА sonne comme « robote » : le travail ; по-работать = bosser un peu.",
+  "жить": "ЖИЗНЬ (la vie) et le docteur ЖИВаго : vivre, racine жи-.",
+  "знать": "Racine зна- = la même que « gno- » (connaître, gnose) ; у-знать = apprendre (sortir du connu).",
+  "думать": "La ДОУМА, le parlement russe : l'endroit où l'on PENSE.",
+  "понимать": "Comprendre = « prendre petit à petit » (по- = un peu) : по-нимать ; по-нять = saisir d'un coup.",
+  "видеть": "VID- comme « vidéo » : VOIR ; у-видеть = la voir d'un coup.",
+  "слышать": "Racine слух- (l'ouïe) : entendre passe par l'ouïe ; у-слышать : d'un coup.",
+  "любить": "ЛЮБОВЬ (lioubov, l'amour) : aimer, racine люб- ; по-любить = en venir à aimer.",
+  "хотеть": "«ХОЧУ !» = « je veux ! », le mot-réflexe ; за-хотеть : l'envie naît d'un coup.",
+  "мочь": "МОГУ = « je peux » : la racine мог- donne la puissance ; с-мочь = y arriver.",
+  "быть": "ÊTRE au futur : БУДУ (я буду читать = je lirai) ; le présent есть ressemble à « manger » (есть), attention !",
+  "идти": "«Il y va», pas à pas : и-дти ; по-йти = partir d'un coup (racine ид/йд à retenir).",
+  "ходить": "Même racine que ВЫХОД (la sortie) : le verbe des allers-retours, multidirectionnel.",
+  "ездить": "Comme ПОЕЗД (le train) : le verbe des trajets en véhicule, en allers-retours.",
+  "бежать": "Comme БЕГ (le footing, la course) ; по-бежать = se mettre à courir.",
+  "брать": "Comme БРАТ (le frère) : ton frère, tu le PRENDS par la main ; в-зять change de racine (возь-).",
+  "давать": "Racine ДА- = donner : «Да !» (oui) est ce qui se donne ; ДАТЬ : d'un coup net.",
+  "есть": "MANGER et « il y a » : même forme ! «Я ем» = je mange ; СЪЕСТЬ : съ- absorbe tout le plat.",
+  "пить": "Comme ПИВО (la bière) : ce qu'on BOIT par excellence ; в-ыпить = boire un verre.",
+  "спать": "Comme СПАЛЬНЯ (la chambre à coucher) ; по-спать = un petit somme.",
+  "сидеть": "Racine сид- = latine « sed- » (sédentaire, séance) : rester assis ; по-сидеть : un moment.",
+  "стоять": "Comme СТОП et СТАНЦИЯ (la station, où l'on se tient debout) ; по-стоять : un moment.",
+  "лежать": "Être allongé = être « léger » : racine лег-/леж- (лёгкий = léger) ; по-лежать : un moment.",
+  "открывать": "кры- comme КРЫША (le toit) : ouvrir = « dé-toiter » ; от-крыть : ouvert d'un coup.",
+  "закрывать": "Même КРЫША (le toit) : fermer = remettre le toit ; за-крыть : fermé d'un coup.",
+  "начинать": "Racine НАЧ- = début (НАЧАЛО) : commencer, « début-er » ; на-чать : d'un coup.",
+  "заканчивать": "Racine КОН- = fin (КОНЕЦ) : terminer = atteindre la fin ; за-кончить : fini d'un coup.",
+  "помогать": "по- + МОГ- (pouvoir, comme мочь) : aider = rendre puissant ; по-мочь : un coup de main.",
+  "учить": "Comme УЧИТЕЛЬ (le professeur) : apprendre par cœur ; в-ыучить = « sortir » la leçon (вы- = sortie).",
+  "учиться": "Même racine уч- + -ся (se) : s'enseigner, étudier ; на-учиться = monter (на-) en compétence.",
+  "спрашивать": "Racine de ВОПРОС (la question) : demander = « questionner » ; с-просить : demander net.",
+  "отвечать": "Comme ОТВЕТ (la réponse) : répondre = « renvoyer » la réponse ; от-ветить.",
+  "помнить": "Racine помн- = mémoire (ПАМЯТЬ) ; за-помнить = ranger en mémoire (за- = derrière, stocké).",
+  "забывать": "за- (laisser derrière) + БЫЛ- (être) : oublier = laisser son être derrière soi ; за-быть.",
+  "покупать": "Racine куп- comme КУПЕЦ (le marchand) : acheter ; ку-пить : d'un coup.",
+  "продавать": "про- (à travers) + ДА- (donner) : vendre = « donner contre » ; про-дать : la vente d'un coup.",
+  "платить": "Racine плат- comme ОПЛАТА (le paiement) : payer ; за-платить = régler d'un coup.",
+  "получать": "по- + ЛУЧ- (le rayon) : recevoir = « toucher sa part de rayon » ; по-лучить : d'un coup.",
+  "находить": "на- (sur) + ХОД- (le mouvement) : trouver = « tomber sur » ; най-ти : parfait irrégulier à mémoriser.",
+  "искать": "Comme ИСКРА (l'étincelle) : chercher, comme une étincelle à dénicher ; по-искать : un peu.",
+  "готовить": "Comme ГОТОВ (prêt) : préparer = rendre prêt ; при-готовить : apprêté d'un coup.",
+  "мыть": "MY- comme « mouiller » : laver à l'eau ; по-мыть : lavé d'un coup.",
+  "играть": "Comme ИГРА (le jeu) ; по-играть : jouer un peu.",
+  "показывать": "Racine каз- (apparaître) : montrer = faire apparaître ; по-казать : montré net.",
+  "рассказывать": "РАС- (déplier au long) + СКАЗ (dire) : raconter = « dérouler le conte » ; рас-сказать.",
+  "объяснять": "Racine ЯСН- = clair («ЯСНО !» disent les cosmonautes) : expliquer = rendre clair ; объ-яснить.",
+  "встречать": "Comme ВСТРЕЧА (la rencontre) ; в- (vers) : aller au-devant de quelqu'un ; встре-тить.",
+  "приезжать": "при- (arrivée) + ЕЗД (le train, voir ездить) : arriver en véhicule ; при-ехать.",
+  "выходить": "Comme ВЫХОД, la SORTIE du métro : sortir ; в-ыйти : sorti d'un coup (racine йд).",
+  "входить": "Comme ВХОД, l'ENTRÉE du métro : entrer ; в-ойти : entré d'un coup.",
+  "следовать": "Racine СЛЕД- = la trace : suivre = marcher dans la trace ; по-следовать.",
+  "продолжать": "Racine ДОЛГ- comme «дольше» (plus longtemps) : continuer = tirer plus loin ; про-должить.",
+  "смеяться": "Comme СМЕХ (le rire) ; за- = éclater d'un coup.",
+  "плакать": "Comme ПЛАЧ (les larmes) ; за-плакать : se mettre à pleurer.",
+  "благодарить": "БЛАГ- (bien) + ДАР- (don) : remercier = « rendre le bon don » ; по-благодарить.",
+  "надеяться": "НАД- (par-dessus) + ДЕ- (donner) : espérer = ce qui est « donné par-dessus » (НАДЕЖДА, l'espérance).",
+  "бояться": "Racine БОЙ- (le combat) : avoir peur = se battre en soi ; ис-пугаться : l'effroi d'un coup.",
+  "верить": "Comme ВЕРНЫЙ (fidèle) : croire = tenir pour fidèle ; по-верить : croire d'un coup.",
+  "просить": "«ПРОШУ !» = « je vous en prie ! » : demander poliment ; по-просить.",
+  "предлагать": "пред- (devant) + ЛАГ-/ЛОЖ- (poser) : proposer = « poser devant » ; пред-ложить.",
+  "отказываться": "от- (contre) + КАЗ- (dire, voir показывать) : refuser = « dire non » ; от-казаться.",
+  "соглашаться": "со- (avec) + ГОД- (convenir, comme «годен», apte) : être d'accord = « convenir avec » ; со-гласиться.",
+  "уставать": "Racine СТ- (être debout, voir стоять) : à force d'être debout, on se fatigue ; у-стать.",
+  "отдыхать": "от- + ДЫХ- (le souffle, comme «дыхание») : se reposer = reprendre son souffle ; от-дохнуть.",
+  "просыпаться": "Le sommeil se « verse » (сып- comme сыпать) : se réveiller = se déverser hors du lit ; про-снуться.",
+  "ложиться": "Racine лег-/лож- (léger, allongé, voir лежать) : se coucher ; лечь : racine courte d'un coup.",
+  "одеваться": "Comme ОДЕЖДА (le vêtement) : s'habiller = enfiler son «одежда» ; о-деться.",
+  "строить": "Racine СТРОЙ- (le rang, la formation) : construire ; по-строить.",
+  "терять": "Racine тер- = user, frotter : perdre = laisser s'user ; по-терять : perdu d'un coup.",
+  "приходить": "при- (arrivée) + ХОД- (mouvement, voir выход) : venir = arriver à pied ; при-йти.",
+  "уходить": "у- (éloignement) + ХОД- : partir = « sortir au loin » ; у-йти.",
+  "ждать": "«ЖДИ !» = « attends ! » : le mot se prononce presque «jdi», comme « j'attends ».",
+  "ехать": "Comme ПОЕЗД (le train) : rouler dans un seul sens ; по-ехать : partir d'un coup.",
+  "водить": "Comme ВОДИТЕЛЬ (le chauffeur, celui qui MÈNE) : conduire.",
+  "решать": "Décider = « trancher » : racine реш- proche de резать (couper) ; ре-шить : décision nette.",
+  "тратить": "Dépenser = « trouer » son portefeuille (тратить деньги) ; по-тратить : d'un coup.",
+  "спасать": "«СПАСИБО !» (merci) vient de СПАСИ БО = « sauve (par) Dieu » : sauver.",
+  "вспоминать": "в- + ПОМН- (mémoire, voir помнить) : se rappeler = « remettre en mémoire » ; вспомнить.",
+  "стараться": "Comme СТАРЫЙ (vieux) : s'efforcer = travailler « à l'ancienne », avec application ; по-стараться.",
+  "привыкать": "Comme ПРИВЫЧКА (l'habitude) : s'habituer ; при-выкнуть.",
+  "уважать": "Racine ВАЖ- comme ВАЖНЫЙ (important) : respecter = tenir pour important.",
+  "обсуждать": "Racine СУД- (le procès) : discuter = « juger autour » (об-) ; об-судить.",
+  "разговаривать": "РАС- (au long) + ГОВОР- (dire, voir говорить) : parler longuement ; по-говорить : bavarder un coup.",
+  "звонить": "Comme ЗВОНОК (la sonnerie) : racine звон- (cloche, son) ; по-звонить : sonner un coup.",
+  "считать": "Comme СЧЁТ (le compte, l'addition) : compter ; по-считать : compter d'un coup.",
+  "мечтать": "Rêver = se raconter des MYTHES : МЕЧТА, le mot aux couleurs de légende (pas de perfectif simple).",
+  "радоваться": "«Я РАД !» = « je suis content ! » : se réjouir ; об-радоваться : d'un coup.",
+  "удивляться": "Racine ДИВ- = merveille (ДИВО, le prodige) : s'étonner = « se merveiller » ; у-дивиться.",
+  "волноваться": "Comme ВОЛНА (la vague) : s'inquiéter = être agité comme une vague ; раз-волноваться.",
+  "прощать": "«ПРОСТИ !» = « pardon ! » : racine прощ- ; прос-тить.",
+  "приглашать": "Comme ГОСТЬ (l'invité) : при-гласить = « faire venir un invité vers soi » (при- = vers).",
+  "знакомиться": "Racine ЗНА- (connaître, voir знать) : faire connaissance = « se connaître l'un l'autre » ; поз-накомиться.",
+  "путешествовать": "Comme ПУТЬ (le chemin) : voyager = tracer des chemins.",
+  "заказывать": "Comme ЗАКАЗ (la commande au restaurant) ; за-казать : commandé net.",
+  "надевать": "Racine ДЕ- (vêtement, voir одеваться) : mettre un vêtement ; на-деть : enfilé d'un coup.",
+  "бить": "Comme БИТВА (la bataille, où l'on frappe) ; по-бить : rossé d'un coup.",
+  "болеть": "Comme БОЛЬ (la douleur) : être malade ; за-болеть : tomber malade d'un coup.",
+  "двигаться": "Racine ДВ- comme ДВА (deux) : bouger = passer d'une position à l'autre ; дви-нуться.",
+  "держать": "Racine ДЕРЖ- = tenir ferme (comme ДЕРЖАВА, la puissance qui tient) : tenir.",
+  "дышать": "Comme ДУХ (le souffle, l'esprit) : respirer = faire circuler le souffle.",
+  "здороваться": "«ЗДРАВСТВУЙ !» = « sois en SANTÉ ! » (ЗДОРОВЬЕ) : saluer = souhaiter la santé.",
+  "извиняться": "ИЗ- (sortir de) + ВИН- (ВИНА, la faute) : s'excuser = « sortir de sa faute » ; из-виниться.",
+  "класть": "Racine КЛАД-/ЛОЖ- (poser) comme СКЛАД (le dépôt) ; по-ложить : posé d'un coup.",
+  "кормить": "Comme КОРМ (la nourriture des animaux) : nourrir ; на-кормить : nourri d'un coup.",
+  "купаться": "Comme КУПАЛЬНИК (le maillot de bain) : se baigner ; ис-купаться : un plongeon.",
+  "молчать": "МОЛ-CHAT : le chat MUET qui ne dit mot (racine мол-, le silence).",
+  "нравиться": "Comme НРАВ (le caractère) : plaire = « aller à son caractère » ; по-нравиться : d'un coup.",
+  "носить": "Comme НОС (le nez) : porter habituellement, comme le nez se porte sur le visage.",
+  "останавливаться": "Comme СТАНЦИЯ (la station, où le train s'arrête) : s'arrêter = se mettre en station ; ост-ановиться.",
+  "плавать": "Racine ПЛАВ- comme ПЛОВЕЦ (le nageur) : flotter, nager en tous sens (multidirectionnel).",
+  "плыть": "Même racine ПЛЫВ-, mais dans UN seul sens : nager « vers », comme un bateau qui file.",
+  "посылать": "Comme ПОСЫЛКА (le colis) : envoyer ; по-слать : envoyé d'un coup.",
+  "садиться": "Racine СИД- (assis, voir сидеть) : s'asseoir = se mettre en position assise ; сесть : d'un coup.",
+  "сердиться": "Comme СЕРДЦЕ (le cœur) : se fâcher = avoir le cœur qui s'échauffe ; рас-сердиться.",
+  "скучать": "Comme СКУКА (l'ennui) : «мне скучно» = je m'ennuie ; скучать aussi = manquer quelqu'un.",
+  "ссориться": "Comme ССОРА (la dispute) ; по-ссориться : brouillés d'un coup.",
+  "становиться": "Racine СТА- (se tenir, voir станция) : devenir = « se mettre à être » ; стать : d'un coup.",
+  "ставить": "Même racine СТА- : mettre ou poser DEBOUT (une bouteille, un livre) ; по-ставить.",
+  "умываться": "Racine МЫ- (laver, voir мыть) + у- : se laver = se « dé-laver » la figure du matin ; у-мыться.",
+  "чувствовать": "Comme ЧУВСТВО (le sentiment) : sentir, ressentir ; по-чувствовать : ressenti d'un coup.",
+  "пробовать": "Comme ПРОБА (l'essai) : essayer, goûter ; по-пробовать : goûté d'un coup.",
+  "принимать": "при- (vers soi) + НИМ- (prendre) : recevoir, accepter = « prendre pour soi » ; при-нять.",
+  "звать": "Racine ЗОВ- = l'appel (le «зов», l'appel des forêts) ; по-звать : appelé d'un coup.",
+  "шутить": "Comme ШУТКА (la blague) : plaisanter ; по-шутить : une petite blague."
+};
+const memoOf = (v) => {
+  const imp = VERBS.find((x) => x.pairIdx === v.pairIdx && x.aspect === "imperfectif");
+  return (imp && MEMO[imp.inf]) || null;
+};
 function userThemes(themeState) {
   return THEMES.map((t, i) => {
     const o = themeState.overrides[i];
@@ -730,14 +867,51 @@ function TenseTable({ title, labels, forms }) {
   );
 }
 
-function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeState, stats }) {
-  const p = partnerOf(verb);
+function partEntriesOf(verb) {
   const c = verb.conj;
-  const exI = exampleImp(verb);
-  const exP = examplePerf(verb);
-  const partEntries = c.participles
+  return c.participles
     ? [["Participe présent actif", c.participles.pra], ["Participe passé actif", c.participles.ppa], ["Participe présent passif", c.participles.prp], ["Participe passé passif", c.participles.ppp]].filter((x) => x[1])
     : [];
+}
+function ConjTables({ verb }) {
+  const c = verb.conj;
+  return (
+    <div className="grid md:grid-cols-2 gap-3">
+      {c.present && <TenseTable title="Présent" labels={PERSONS} forms={c.present} />}
+      <TenseTable title={verb.aspect === "perfectif" ? "Futur (simple)" : "Futur (буду + inf.)"} labels={PERSONS} forms={c.future} />
+      <TenseTable title="Passé" labels={PAST_LABELS} forms={c.past} />
+      {c.imperative && <TenseTable title="Impératif" labels={["tu", "vous"]} forms={c.imperative} />}
+      <TenseTable title="Subjonctif (+ бы)" labels={PAST_LABELS} forms={c.subjunctive} />
+    </div>
+  );
+}
+function PartBlock({ verb }) {
+  const partEntries = partEntriesOf(verb);
+  if (!partEntries.length) return null;
+  return (
+    <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-4">
+      <h4 className="font-semibold text-[#58576f] text-xs uppercase tracking-widest mb-2 flex items-center gap-2">
+        <span className="w-1.5 h-4 bg-[#6d28d9]" />
+        Participes
+      </h4>
+      <table className="w-full text-sm">
+        <tbody>
+          {partEntries.map(([label, form]) => (
+            <tr key={label}>
+              <td className="py-1 pr-4 text-slate-500">{label}</td>
+              <td className="py-1 font-medium text-slate-800 text-right break-words">{form}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[11px] text-slate-400 mt-1.5">Formes complètes au masculin singulier · les participes s entraînent dans l onglet Entraînement.</p>
+    </div>
+  );
+}
+function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeState, stats }) {
+  const p = partnerOf(verb);
+  const exI = exampleImp(verb);
+  const exP = examplePerf(verb);
   const inSel = sel.custom.includes(verb.id);
   const toggleSel = () => setSel((s) => ({ ...s, custom: s.custom.includes(verb.id) ? s.custom.filter((x) => x !== verb.id) : [...s.custom, verb.id] }));
   const inCat = (c) => c.verbs.includes(verb.id);
@@ -783,31 +957,20 @@ function VerbDetail({ verb, onClose, onDrill, sel, setSel, cats, setCats, themeS
           )}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-3">
-          {c.present && <TenseTable title="Présent" labels={PERSONS} forms={c.present} />}
-          <TenseTable title={verb.aspect === "perfectif" ? "Futur (simple)" : "Futur (буду + inf.)"} labels={PERSONS} forms={c.future} />
-          <TenseTable title="Passé" labels={PAST_LABELS} forms={c.past} />
-          {c.imperative && <TenseTable title="Impératif" labels={["tu", "vous"]} forms={c.imperative} />}
-          <TenseTable title="Subjonctif (+ бы)" labels={PAST_LABELS} forms={c.subjunctive} />
-        </div>
+        <ConjTables verb={verb} />
+        <PartBlock verb={verb} />
 
-        {partEntries.length > 0 && (
-          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-4">
-            <h4 className="font-semibold text-[#58576f] text-xs uppercase tracking-widest mb-2 flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-[#6d28d9]" />
-              Participes
-            </h4>
-            <table className="w-full text-sm">
-              <tbody>
-                {partEntries.map(([label, form]) => (
-                  <tr key={label}>
-                    <td className="py-1 pr-4 text-slate-500">{label}</td>
-                    <td className="py-1 font-medium text-slate-800 text-right break-words">{form}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="text-[11px] text-slate-400 mt-1.5">Formes complètes au masculin singulier · les participes s entraînent dans l onglet Entraînement.</p>
+        {p && (
+          <div className="rounded-2xl bg-white ring-1 ring-[#dcd9ef] p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="w-1.5 h-4 bg-[#a78bfa]" />
+              <span className="text-sm font-semibold text-[#58576f] uppercase tracking-wide">Autre aspect</span>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ASPECT_COLORS[p.aspect]}`}>{p.aspect}</span>
+              <span className="text-xl font-bold rvt-word break-words text-[#1e1b3a]">{p.inf}</span>
+              <span className="text-sm text-slate-500">{p.gloss}</span>
+            </div>
+            <ConjTables verb={p} />
+            <PartBlock verb={p} />
           </div>
         )}
 
@@ -909,8 +1072,7 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          )}        </div>
         <div className="flex gap-3">
           <button onClick={save} disabled={!name.trim() || !verbs.length}
             className="flex-1 rounded-full bg-[#6d28d9] text-[#ffffff] py-2.5 font-semibold shadow-md shadow-[#6d28d9]/30 hover:bg-[#5b21b6] hover:-translate-y-0.5 transition-all disabled:opacity-50">Enregistrer</button>
@@ -922,7 +1084,8 @@ function EditGroupModal({ title, initialName, initialVerbs, onSave, onDelete, op
         </div>
       </div>
     </div>
-  );}
+  );
+}
 
 function GroupModal({ title, subtitle, pairs, openVerb, onClose }) {
   return (
@@ -955,8 +1118,45 @@ function GroupModal({ title, subtitle, pairs, openVerb, onClose }) {
   );
 }
 
-const normFr = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
-const glossVariants = (g) => (g || "").split(/[,;/]/).map((x) => normFr(x)).filter(Boolean);
+const normFr = (s) => (s || "")
+  .toLowerCase()
+  .replace(/œ/g, "oe")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[’'`´]/g, " ")
+  .replace(/[.,;:!?«»“”()]/g, " ")
+  .replace(/[-–—]/g, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+const normRu = (s) => normFr(s).replace(/тся$/, "ться");
+const PRON_FR = /^(je|j|tu|il|elle|on|nous|vous|ils|elles|me|te|se) /;
+const stripPronFr = (s) => { let n = s; for (let i = 0; i < 2; i++) n = n.replace(PRON_FR, ""); return n; };
+const glossVariants = (g) => {
+  const out = new Set();
+  (g || "").split(/[,;/]/).forEach((part) => {
+    const sansParen = part.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+    for (const x of new Set([part, sansParen])) {
+      const n = normFr(x);
+      if (!n) continue;
+      out.add(n);
+      out.add(n.replace(/^se /, "").replace(/^s /, ""));
+      out.add(n.replace(/^(le|la|les|l|un|une|du|de|de la|de l|au|aux) /, ""));
+    }
+  });
+  return [...out];
+};
+const tradVariants = (v) => {
+  const out = new Set(glossVariants(v.gloss));
+  [v.fr1, v.frPast].forEach((e) => {
+    if (!e || e === "-") return;
+    const toks = normFr(e).split(" ").filter(Boolean);
+    for (let i = 0; i < toks.length; i++) out.add(toks.slice(i).join(" "));
+  });
+  return [...out];
+};
+function expectedVerbOf(q) {
+  if (q.askAspect && q.partner) return q.askAspect === q.verb.aspect ? q.verb : q.partner;
+  return q.verb;
+}
 const EX_TYPES = [
   { id: "present", label: "Présent", tense: "présent" },
   { id: "futur", label: "Futur", tense: "futur" },
@@ -989,6 +1189,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
   const [preview, setPreview] = useState(null);
   const [editCatId, setEditCatId] = useState(null);
   const [editThemeIdx, setEditThemeIdx] = useState(null);
+  const [showMemo, setShowMemo] = useState(false);
   const inputRef = useRef(null);
 
   const uThemes = useMemo(() => userThemes(themeState), [themeState]);
@@ -1047,9 +1248,11 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
       if (!avail.length) continue;
       const t = avail[Math.floor(Math.random() * avail.length)];
       if (t.tense.startsWith("traduction")) {
+        const partner = partnerOf(v);
+        const askAspect = t.id === "tradFRRU" && partner ? (Math.random() < 0.5 ? "imperfectif" : "perfectif") : null;
         setQ({
           type: "trad", dir: t.id === "tradRUFR" ? "ru-fr" : "fr-ru", verb: v, tense: t.tense,
-          partner: partnerOf(v), exI: exampleImp(v), exP: examplePerf(v),
+          partner, askAspect, exI: exampleImp(v), exP: examplePerf(v),
         });
       } else {
         let labels, forms, idx;
@@ -1063,6 +1266,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
       }
       setAnswer("");
       setFb(null);
+      setShowMemo(false);
       setTimeout(() => { if (inputRef.current) inputRef.current.focus(); }, 50);
       return;
     }
@@ -1086,18 +1290,20 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
     if (!q) return;
     if (fb) { nextQuestion(); return; }
     let ok = false;
+    let near = false;
     if (q.type === "trad") {
       if (q.dir === "ru-fr") {
-        ok = glossVariants(q.verb.gloss).includes(normFr(answer));
+        ok = tradVariants(q.verb).includes(stripPronFr(normFr(answer)));
       } else {
-        const acc = [normFr(q.verb.inf)];
-        if (q.partner) acc.push(normFr(q.partner.inf));
-        ok = acc.includes(normFr(answer));
+        const ev = expectedVerbOf(q);
+        ok = normRu(answer) === normRu(ev.inf);
+        const other = ev.id === q.verb.id ? q.partner : q.verb;
+        if (!ok && q.partner) near = normRu(answer) === normRu(other.inf);
       }
     } else {
       ok = norm(answer) === norm(q.forms[q.idx]);
     }
-    setFb({ ok });
+    setFb({ ok, near });
     setStreak(ok ? streak + 1 : 0);
     record(q.verb, q.tense, ok);
   };
@@ -1265,8 +1471,13 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
           {q.type === "trad" && q.dir === "fr-ru" ? q.verb.gloss : q.verb.inf}
         </h2>
         <p className="text-slate-500">
-          {q.type === "conj" ? q.verb.gloss : q.dir === "fr-ru" ? "Comment dit-on ce verbe en russe ? (infinitif)" : "Que signifie ce verbe ?"}
+          {q.type === "conj" ? q.verb.gloss : q.dir === "fr-ru" ? "Comment dit-on ce verbe en russe ?" : "Que signifie ce verbe ?"}
         </p>
+        {q.type === "trad" && q.dir === "fr-ru" && q.askAspect && (
+          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ASPECT_COLORS[q.askAspect]}`}>
+            Répondre au {q.askAspect}
+          </span>
+        )}
         {q.type === "conj" && (
           q.part ? (
             <p className="pt-3 text-slate-700">Formez le <b className="text-[#6d28d9]">{q.tense}</b></p>
@@ -1284,8 +1495,15 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
             {exPair.map((ex, i) => (
               <p key={i} className="text-slate-700 break-words">{q.dir === "ru-fr" ? ex.ru : ex.fr}</p>
             ))}
-            {q.dir === "fr-ru" && q.partner && (
-              <p className="text-xs text-slate-500">Les deux aspects sont acceptés : imperfectif ou perfectif.</p>
+            {q.dir === "fr-ru" && !fb && memoOf(q.verb) && (
+              <div>
+                <button onClick={() => setShowMemo(!showMemo)} className="text-xs font-semibold text-[#a78bfa] hover:text-[#6d28d9]">
+                  {showMemo ? "🙈 Masquer l'astuce" : "💡 Une astuce pour retenir ce verbe"}
+                </button>
+                {showMemo && (
+                  <p className="mt-2 text-sm text-slate-600 text-left">{memoOf(q.verb)}</p>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -1315,7 +1533,9 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
             {fb.ok ? "✔ Правильно ! Молодец !" : q.type === "trad"
               ? (q.dir === "ru-fr"
                 ? "✘ Faux — la bonne réponse est « " + q.verb.gloss + " »"
-                : "✘ Faux — la bonne réponse est « " + q.verb.inf + (q.partner ? " » ou « " + q.partner.inf : "") + " »")
+                : fb.near
+                  ? "✘ Presque ! C'est le bon verbe, mais on demandait le " + (q.askAspect || q.verb.aspect) + " : « " + expectedVerbOf(q).inf + " »"
+                  : "✘ Faux — la bonne réponse est « " + expectedVerbOf(q).inf + " »")
               : "✘ Faux — la bonne réponse est « " + q.forms[q.idx] + " »"}
           </div>
           {q.type === "trad" && (
@@ -1327,6 +1547,11 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
                   <p className="text-slate-500 text-sm">{ex.fr}</p>
                 </div>
               ))}
+            </div>
+          )}
+          {q.type === "trad" && q.dir === "fr-ru" && memoOf(q.verb) && (
+            <div className="bg-[#f3f1fb] border-l-[3px] border-[#a78bfa] rounded-xl p-4 text-sm text-slate-600">
+              <span className="font-semibold text-[#71708a]">💡 Pour retenir :</span> {memoOf(q.verb)}
             </div>
           )}
           <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4 text-sm text-slate-600 flex items-center justify-between">
