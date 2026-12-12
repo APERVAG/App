@@ -1199,6 +1199,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
   const [editThemeIdx, setEditThemeIdx] = useState(null);
   const [showMemo, setShowMemo] = useState(false);
   const inputRef = useRef(null);
+  const fbRef = useRef(null);
 
   const uThemes = useMemo(() => userThemes(themeState), [themeState]);
   const pairCountOfSet = (set) => new Set(VERBS.filter((v) => set.has(v.id)).map((v) => v.pairIdx)).size;
@@ -1348,6 +1349,12 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
   const exPair = q && q.type === "trad" ? [q.exI, q.exP].filter(Boolean) : [];
   const qRate = q ? rateOf(stats, q.verb.id) : null;
 
+  useEffect(() => {
+    if (fb && fbRef.current) {
+      setTimeout(() => { if (fbRef.current) fbRef.current.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+    }
+  }, [fb]);
+
   return (
     <div className="max-w-xl mx-auto space-y-5">
       <div className="bg-white/80 backdrop-blur rounded-2xl border border-[#e4e2f2] shadow-[0_1px_12px_rgba(76,63,140,0.08)] p-4 space-y-3">
@@ -1485,11 +1492,19 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
           {q.type === "trad" && q.dir === "fr-ru" ? q.verb.gloss : q.verb.inf}
         </h2>
         <p className="text-slate-500">
-          {q.type === "conj" ? q.verb.gloss : q.dir === "fr-ru" ? "Comment dit-on ce verbe en russe ?" : "Que signifie ce verbe ?"}
+          {q.type === "conj"
+            ? q.verb.gloss
+            : q.dir === "fr-ru"
+              ? (q.askAspect === "perfectif"
+                ? "Comment dit-on ce verbe AU PERFECTIF en russe ?"
+                : q.askAspect === "imperfectif"
+                  ? "Comment dit-on ce verbe À L'IMPERFECTIF en russe ?"
+                  : "Comment dit-on ce verbe en russe ?")
+            : "Que signifie ce verbe ?"}
         </p>
         {q.type === "trad" && q.dir === "fr-ru" && q.askAspect && (
-          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${ASPECT_COLORS[q.askAspect]}`}>
-            Répondre au {q.askAspect}
+          <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-bold ring-1 ${ASPECT_COLORS[q.askAspect]}`}>
+            → Répondre au {q.askAspect}
           </span>
         )}
         {q.type === "conj" && (
@@ -1543,7 +1558,7 @@ function Quiz({ stats, setStats, openVerb, focusVerb, setFocusVerb, sel, setSel,
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={`rounded-2xl p-5 text-center font-semibold tracking-wide break-words shadow-[0_2px_8px_rgba(76,63,140,0.10)] ${fb.ok ? "text-[#16a34a] ring-2 ring-[#16a34a] bg-[#16a34a]/5" : "text-[#dc2626] ring-2 ring-[#dc2626] bg-[#dc2626]/5"}`}>
+          <div ref={fbRef} className={`rounded-2xl p-5 text-center font-semibold tracking-wide break-words shadow-[0_2px_8px_rgba(76,63,140,0.10)] ${fb.ok ? "text-[#16a34a] ring-2 ring-[#16a34a] bg-[#16a34a]/5" : "text-[#dc2626] ring-2 ring-[#dc2626] bg-[#dc2626]/5"}`}>
             {fb.ok ? "✔ Правильно ! Молодец !" : q.type === "trad"
               ? (q.dir === "ru-fr"
                 ? "✘ Faux — la bonne réponse est « " + q.verb.gloss + " »"
