@@ -2,7 +2,7 @@
    Stratégie : cache d'abord. Le premier lancement met tout en cache
    (page, icônes, React, Recharts, Babel, Tailwind, polices), ensuite
    l'application fonctionne entièrement hors ligne. */
-const VERSION = "rvt-v11";
+const VERSION = "rvt-v12";
 const CORE = [
   "./",
   "./index.html",
